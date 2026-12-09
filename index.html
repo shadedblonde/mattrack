@@ -77,6 +77,8 @@ main{padding:4px 12px;display:flex;flex-direction:column;gap:10px}
 .frow input[type=color]{width:48px;height:44px;padding:2px;flex:none}
 .frow input[type=text]{flex:1}
 .frow button{padding:8px 10px}
+.pick{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.pick input{width:22px;height:22px;padding:0;flex:none;accent-color:var(--accent)}
 #toast{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:30;background:var(--accent);color:#000;font-weight:800;border-radius:14px;padding:14px;display:none}
 .spin{display:inline-block;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 </style>
@@ -377,8 +379,9 @@ function openPlus(){
   if (!S.eventId) return pickEvent();
   openSheet(`<h3>Add athletes</h3><div class="list">
     <button class="primary" id="plusSearch">Search by name</button>
-    <button id="plusPaste">Paste a list</button></div>`);
-  $('plusSearch').onclick = openAdd; $('plusPaste').onclick = openPaste;
+    <button id="plusPaste">Paste a list</button>
+    <button id="plusTag">Tag or move athletes</button></div>`);
+  $('plusSearch').onclick = openAdd; $('plusPaste').onclick = openPaste; $('plusTag').onclick = () => openBulk();
 }
 
 async function openAdd(){
@@ -417,26 +420,28 @@ async function openPaste(){
   if (!S.eventId) return pickEvent();
   openSheet(`<h3>Paste list</h3><div class="meta">Loading athlete list…</div>`);
   if (!await ensureCompetitors()) return closeSheet();
-  openSheet(`<h3>Paste list</h3><div class="meta">One name per line (or comma separated). Folder and tag apply to the whole list.</div>
+  openSheet(`<h3>Paste list</h3><div class="meta">One name per line (or comma separated). Tag is optional: you can tag people after.</div>
     <div style="height:8px"></div><select id="pFolder">${folderOptions(defFolder())}</select>
     <div style="height:8px"></div>${tagField('pTag', defTag())}
     <div style="height:8px"></div><textarea id="pText" rows="8" placeholder="John Smith&#10;Maria Silva"></textarea>
     <div style="height:8px"></div><button class="primary" id="pGo" style="width:100%">Match & add</button><div id="pOut" class="detail"></div>`);
   $('pGo').onclick = () => {
     const lines = $('pText').value.split(/[\n,]/).map(s => s.trim()).filter(Boolean);
-    const added = [], missed = [], multi = [];
+    const added = [], addedIds = [], missed = [], multi = [];
     for (const line of lines) {
       const n = norm(line), parts = n.split(' ');
       let hits = competitors.filter(c => norm(c.name) === n);
       if (!hits.length) hits = competitors.filter(c => { const cn = norm(c.name); return parts.every(p => cn.includes(p)); });
-      if (hits.length === 1) { if (addAthlete(hits[0].id, hits[0].name, $('pFolder').value, readTag('pTag'))) added.push(hits[0].name); }
+      if (hits.length === 1) { if (addAthlete(hits[0].id, hits[0].name, $('pFolder').value, readTag('pTag'))) { added.push(hits[0].name); addedIds.push(String(hits[0].id)); } }
       else if (!hits.length) missed.push(line);
       else multi.push(`${line} (${hits.length} matches, add by search)`);
     }
     save(); render();
     $('pOut').innerHTML = `<p><b>Added ${added.length}</b></p>` +
       (missed.length ? `<p>Not found: ${missed.map(esc).join(', ')}</p>` : '') +
-      (multi.length ? `<p>Ambiguous: ${multi.map(esc).join(', ')}</p>` : '');
+      (multi.length ? `<p>Ambiguous: ${multi.map(esc).join(', ')}</p>` : '') +
+      (added.length ? `<button class="primary" id="pTagNow" style="width:100%">Tag these ${added.length} now</button>` : '');
+    if (added.length) $('pTagNow').onclick = () => openBulk(addedIds);
     if (added.length) refreshAll();
   };
 }
@@ -474,6 +479,32 @@ function openFolders(){
     try { const d = JSON.parse(txt); if (!Array.isArray(d.folders) || !Array.isArray(d.athletes)) throw 0;
       Object.assign(S, {folders:d.folders, athletes:d.athletes}); if (d.eventId) Object.assign(S, {eventId:d.eventId, eventName:d.eventName});
       save(); render(); closeSheet(); refreshAll(); toast('Backup restored.'); } catch(e){ toast('That backup text is not valid.'); }
+  };
+}
+
+// Bulk tag/move: check athletes, set a tag and/or folder for all of them at once.
+function openBulk(preIds){
+  if (!S.athletes.length) return toast('Add athletes first.');
+  const pre = new Set(preIds || []);
+  const list = [...S.athletes].sort((a,b) => !!a.tag - !!b.tag || a.name.localeCompare(b.name)); // untagged first
+  openSheet(`<h3>Tag athletes</h3><div class="meta">Check people, type a tag and/or pick a folder, tap Apply. Repeat for each group.</div>
+    <div style="height:8px"></div>${tagField('bTag', '')}
+    <div style="height:8px"></div><select id="bFolder"><option value="">Keep their folder</option>${folderOptions('')}</select>
+    <div class="row" style="margin-top:8px"><button id="bAll" style="flex:1">Select all</button><button id="bClear" style="flex:1">Remove tag</button></div>
+    <div class="list">${list.map(a => `<label class="pick"><input type="checkbox" value="${a.id}" ${pre.has(a.id)?'checked':''}>
+      <span class="dot" style="background:${esc(folderOf(a).color)}"></span><span style="flex:1">${esc(a.name)}</span>${a.tag?`<span class="tag">${esc(a.tag)}</span>`:''}</label>`).join('')}</div>
+    <div style="height:10px"></div><button class="primary" id="bGo" style="width:100%;position:sticky;bottom:0">Apply</button>`);
+  const boxes = () => [...$('panel').querySelectorAll('.pick input')];
+  const picked = () => { const ids = boxes().filter(b => b.checked).map(b => b.value); if (!ids.length) toast('Check at least one athlete.'); return ids; };
+  const apply = (ids, fn) => { S.athletes.forEach(a => { if (ids.includes(a.id)) fn(a); }); save(); render(); openBulk(); };
+  $('bAll').onclick = () => { const all = boxes().every(b => b.checked); boxes().forEach(b => b.checked = !all); };
+  $('bClear').onclick = () => { const ids = picked(); if (ids.length) { apply(ids, a => a.tag = ''); toast(`Removed tag from ${ids.length}.`); } };
+  $('bGo').onclick = () => {
+    const tag = readTag('bTag'), folder = $('bFolder').value;
+    if (!tag && !folder) return toast('Type a tag or pick a folder.');
+    const ids = picked(); if (!ids.length) return;
+    apply(ids, a => { if (tag) a.tag = tag; if (folder) a.folderId = folder; });
+    toast(`Updated ${ids.length}${tag ? ' · ' + tag : ''}.`);
   };
 }
 
