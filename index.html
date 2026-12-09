@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MatTrack">
+<meta name="theme-color" content="#0b0d10">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>MatTrack</title>
+<style>
+:root{--bg:#0b0d10;--card:#151920;--line:#262c36;--text:#eef1f5;--dim:#8b95a5;--accent:#ffcc00;--win:#2ecc71;--loss:#ff5c5c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+body{padding:env(safe-area-inset-top) 0 calc(90px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer}
+button.primary{background:var(--accent);color:#111;border-color:var(--accent);font-weight:700}
+input,select,textarea{background:#0f1217;border:1px solid var(--line);border-radius:12px;padding:12px;width:100%}
+a{color:var(--accent)}
+header{position:sticky;top:0;z-index:5;background:rgba(11,13,16,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:10px 14px 8px;border-bottom:1px solid var(--line)}
+.row{display:flex;gap:8px;align-items:center}
+.event{flex:1;min-width:0;text-align:left;background:none;border:0;padding:4px 0}
+.event b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.event small,.meta{color:var(--dim);font-size:12px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border-radius:999px;padding:6px 12px;font-size:14px;display:flex;gap:6px;align-items:center}
+.chip.on{background:var(--text);color:#111;border-color:var(--text)}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+main{padding:10px 12px;display:flex;flex-direction:column;gap:10px}
+.card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 12px 12px 18px;overflow:hidden}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--c)}
+.card.soon{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 5px rgba(255,204,0,.35)}}
+.card .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.name{font-size:19px;font-weight:700}
+.folder{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--c);color:#111;display:inline-block;margin-top:2px}
+.more{background:none;border:0;padding:4px 8px;font-size:20px;color:var(--dim)}
+.next{margin-top:8px;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.mat{font-size:30px;font-weight:800;letter-spacing:-.5px}
+.time{font-size:20px;font-weight:600}
+.cd{font-size:15px;font-weight:700;color:var(--accent)}
+.badge{font-size:11px;font-weight:800;padding:3px 7px;border-radius:6px;background:var(--accent);color:#111;text-transform:uppercase}
+.badge.w{background:var(--win)}.badge.l{background:var(--loss);color:#fff}.badge.g{background:var(--line);color:var(--dim)}
+.detail{margin-top:6px;font-size:14px;color:var(--dim)}
+.detail b{color:var(--text);font-weight:600}
+.hist{margin-top:8px;border-top:1px solid var(--line);padding-top:6px;font-size:13px;color:var(--dim);display:flex;flex-direction:column;gap:4px}
+.hist div{display:flex;gap:6px;align-items:center}
+.empty{color:var(--dim);text-align:center;padding:40px 20px}
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(11,13,16,.95);border-top:1px solid var(--line);z-index:5}
+.bar button{flex:1}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:none;align-items:flex-end}
+.sheet.open{display:flex}
+.sheet .panel{background:#11151b;width:100%;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 14px calc(18px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.panel h3{margin:0 0 10px}
+.list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.list button{text-align:left;display:flex;gap:8px;align-items:center}
+.frow{display:flex;gap:8px;align-items:center;margin:6px 0}
+.frow input[type=color]{width:48px;height:44px;padding:2px;flex:none}
+.frow input[type=text]{flex:1}
+.frow button{padding:8px 10px}
+#toast{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:30;background:var(--accent);color:#111;font-weight:700;border-radius:14px;padding:14px;display:none}
+.spin{display:inline-block;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <button class="event" id="eventBtn"><b id="eventName">Pick an event</b><small id="status">Tap to choose tournament</small></button>
+    <button id="bellBtn" title="Alerts">🔔</button>
+    <button id="refreshBtn" title="Refresh">↻</button>
+  </div>
+  <div class="chips" id="chips"></div>
+</header>
+<main id="cards"></main>
+<div class="bar">
+  <button class="primary" id="addBtn">＋ Add athlete</button>
+  <button id="pasteBtn">Paste list</button>
+  <button id="foldersBtn">Folders</button>
+</div>
+<div id="toast"></div>
+
+<div class="sheet" id="sheet"><div class="panel" id="panel"></div></div>
+
+<script>
+const SITE = 'https://www.bjjcompsystem.com';
+const REFRESH_MS = 120000;      // 2 min auto refresh, only while app is on screen
+const SOON_MIN = 20;            // alert window
+const KEY = 'mattrack:v1';
+const DEFAULT_FOLDERS = [
+  {id:'f1', name:'Priority', color:'#ff3b30'},
+  {id:'f2', name:'Secondary', color:'#ff9500'},
+  {id:'f3', name:'Watch', color:'#0a84ff'},
+];
+
+let S = load();
+let filter = 'all';
+let competitors = [];   // [{id,name}] for current event
+let busy = false;
+
+function load(){
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.folders) return s; } catch(e){}
+  return {eventId:null, eventName:'', folders:DEFAULT_FOLDERS, athletes:[], cache:{}, notified:{}, lastRefresh:0};
+}
+function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+const folderOf = a => S.folders.find(f => f.id === a.folderId) || {name:'No folder', color:'#666'};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function getDoc(path){
+  const r = await fetch(SITE + path, {cache:'no-store'});
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return new DOMParser().parseFromString(await r.text(), 'text/html');
+}
+
+// ---------- events ----------
+async function loadEvents(){
+  const d = await getDoc('/');
+  return [...d.querySelectorAll('#tournament_id option')].filter(o => o.value).map(o => ({id:o.value, name:o.textContent.trim()}));
+}
+
+async function loadCompetitors(force){
+  if (!S.eventId) return;
+  const ck = 'mattrack:comp:' + S.eventId;
+  const cached = !force && JSON.parse(localStorage.getItem(ck) || 'null');
+  if (cached && Date.now() - cached.t < 6*3600e3) { competitors = cached.list; return; }
+  const home = await getDoc('/?tournament_id=' + S.eventId);
+  const link = home.querySelector(`a[href^="/tournaments/${S.eventId}/tournament_days/"]`);
+  if (!link) { competitors = []; return; }   // schedule not published yet
+  const day = await getDoc(link.getAttribute('href'));
+  for (const el of day.querySelectorAll('[data-react-props]')) {
+    const p = JSON.parse(el.getAttribute('data-react-props'));
+    if (p.param === 'competitor_id') {
+      competitors = typeof p.competitors === 'string' ? JSON.parse(p.competitors) : p.competitors;
+      localStorage.setItem(ck, JSON.stringify({t:Date.now(), list:competitors}));
+      return;
+    }
+  }
+}
+
+// ---------- athlete matches ----------
+function parseWhen(txt){
+  // "Sat 12/05 at 10:46 AM" — venue local time, no year on the site
+  // shortcut: uses the phone's clock/timezone; fine when you're at the venue, wrong if phone is set to another zone
+  const m = txt.match(/(\d{1,2})\/(\d{1,2}).*?(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+  if (!m) return null;
+  let [ , mo, dd, hh, mi, ap] = m; hh = +hh % 12 + (ap.toUpperCase()==='PM' ? 12 : 0);
+  const now = new Date(); let best = null;
+  for (const y of [now.getFullYear()-1, now.getFullYear(), now.getFullYear()+1]) {
+    const d = new Date(y, mo-1, +dd, hh, +mi);
+    if (!best || Math.abs(d-now) < Math.abs(best-now)) best = d;
+  }
+  return best.getTime();
+}
+
+function parseMatches(doc, athleteId){
+  const ul = doc.querySelector('.tournament-day__matches'); // page renders mobile+desktop copies; first is enough
+  if (!ul) return [];
+  return [...ul.querySelectorAll('li[class^="match--"]')].map(li => {
+    const status = li.className.replace('match--','');            // created | assigned | finished
+    const whenTxt = li.querySelector('.search-match-header__when')?.textContent.trim() || '';
+    const whereTxt = li.querySelector('.search-match-header__where')?.textContent.replace(/\s+/g,' ').trim() || '';
+    const w = whereTxt.match(/Mat\s*(\d+):?\s*(?:Fight\s*(\d+))?\s*-?\s*(.*)$/i) || [];
+    const cat = li.querySelector('.tournament-day__category-name a');
+    const comps = [...li.querySelectorAll('.match-card__competitor')];
+    const mine = comps.find(c => c.id === 'competitor-' + athleteId);
+    const opp = comps.find(c => c !== mine);
+    const info = c => !c ? null : ({
+      name: c.querySelector('.match-card__competitor-name')?.textContent.trim() || c.querySelector('.match-card__child-where')?.textContent.trim() || 'TBD',
+      club: c.querySelector('.match-card__club-name')?.textContent.trim() || '',
+      seed: c.querySelector('.match-card__competitor-n')?.textContent.trim() || '',
+      lost: !!c.querySelector('.match-competitor--loser'),
+      dq: c.querySelector('.match-card__disqualification')?.getAttribute('title') || '',
+    });
+    const me = info(mine), op = info(opp);
+    let result = '';
+    if (status === 'finished' && me && op) result = me.lost ? 'L' : op.lost ? 'W' : '';
+    return {status, whenTxt, t: parseWhen(whenTxt), mat: w[1]||'?', fight: w[2]||'', round: (w[3]||'').trim(),
+      cat: cat?.textContent.trim() || '', catHref: cat ? SITE + cat.getAttribute('href') : '', me, op, result};
+  });
+}
+
+async function refreshAll(manual){
+  if (busy || !S.eventId) return;
+  busy = true; $('refreshBtn').innerHTML = '<span class="spin">↻</span>';
+  let fails = 0;
+  try {
+    for (const a of S.athletes) {
+      try {
+        const d = await getDoc(`/tournaments/${S.eventId}/tournament_days/by_competitor?competitor_id=${a.id}`);
+        S.cache[a.id] = {matches: parseMatches(d, a.id), at: Date.now()};
+      } catch(e){ fails++; }
+      await sleep(350); // stay gentle on the site
+    }
+    S.lastRefresh = Date.now(); save();
+  } finally {
+    busy = false; $('refreshBtn').textContent = '↻';
+    if (fails) toast(`${fails} athlete(s) failed to load. Showing last saved data.`);
+    render(); checkAlerts();
+  }
+}
+
+// ---------- alerts ----------
+let audioCtx;
+function unlockAudio(){ if (!audioCtx) try { audioCtx = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){} }
+function beep(){
+  if (!audioCtx) return;
+  [0, .25, .5].forEach(off => { const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
+    g.gain.setValueAtTime(.2, audioCtx.currentTime+off); g.gain.exponentialRampToValueAtTime(.001, audioCtx.currentTime+off+.2);
+    o.start(audioCtx.currentTime+off); o.stop(audioCtx.currentTime+off+.2); });
+}
+let toastTimer;
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display='none', 6000); }
+
+async function notify(title, body){
+  toast(title + ' — ' + body); beep();
+  if (navigator.vibrate) navigator.vibrate([200,100,200]);
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try { const reg = await navigator.serviceWorker?.getRegistration(); reg ? reg.showNotification(title, {body, tag:title+body}) : new Notification(title, {body}); } catch(e){}
+  }
+}
+
+function nextMatch(a){
+  const ms = S.cache[a.id]?.matches || [];
+  return ms.filter(m => m.status !== 'finished').sort((x,y) => (x.t||9e15) - (y.t||9e15))[0] || null;
+}
+function isSoon(m){ return m && (m.status === 'assigned' || (m.t && m.t - Date.now() < SOON_MIN*60e3 && m.t - Date.now() > -30*60e3)); }
+
+function checkAlerts(){
+  for (const a of S.athletes) {
+    const m = nextMatch(a);
+    if (!isSoon(m)) continue;
+    const k = `${S.eventId}:${a.id}:${m.mat}:${m.fight}:${m.whenTxt}`;
+    if (S.notified[k]) continue;
+    S.notified[k] = 1; save();
+    notify(`${a.name} up soon`, `Mat ${m.mat} · ${m.whenTxt.split(' at ').pop()}${m.op ? ' vs ' + m.op.name : ''}`);
+  }
+}
+
+// ---------- render ----------
+function countdown(t){
+  if (!t) return '';
+  const min = Math.round((t - Date.now())/60e3);
+  if (min < -1) return `${-min} min ago`;
+  if (min <= 1) return 'NOW';
+  if (min < 60) return `in ${min} min`;
+  const h = Math.floor(min/60); return `in ${h}h ${min%60}m`;
+}
+
+function render(){
+  $('eventName').textContent = S.eventName || 'Pick an event';
+  $('status').textContent = S.eventId
+    ? (S.lastRefresh ? `Updated ${new Date(S.lastRefresh).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})} · auto every 2 min` : 'Not refreshed yet')
+    : 'Tap to choose tournament';
+  $('bellBtn').style.opacity = ('Notification' in window && Notification.permission === 'granted') ? 1 : .45;
+
+  const counts = {}; S.athletes.forEach(a => counts[a.folderId] = (counts[a.folderId]||0)+1);
+  $('chips').innerHTML = `<button class="chip ${filter==='all'?'on':''}" data-f="all">All ${S.athletes.length}</button>` +
+    S.folders.map(f => `<button class="chip ${filter===f.id?'on':''}" data-f="${f.id}"><span class="dot" style="background:${esc(f.color)}"></span>${esc(f.name)} ${counts[f.id]||0}</button>`).join('');
+
+  const list = S.athletes.filter(a => filter === 'all' || a.folderId === filter);
+  if (!S.eventId) { $('cards').innerHTML = `<div class="empty">Tap the header to pick your tournament.</div>`; return; }
+  if (!list.length) { $('cards').innerHTML = `<div class="empty">No athletes here yet.<br>Tap <b>＋ Add athlete</b> or <b>Paste list</b>.</div>`; return; }
+
+  const prio = id => { const i = S.folders.findIndex(f => f.id === id); return i < 0 ? 99 : i; };
+  list.sort((a,b) => {
+    const ma = nextMatch(a), mb = nextMatch(b);
+    const ta = ma?.t ?? 9e15, tb = mb?.t ?? 9e15;
+    return ta - tb || prio(a.folderId) - prio(b.folderId) || a.name.localeCompare(b.name);
+  });
+
+  $('cards').innerHTML = list.map(a => {
+    const f = folderOf(a), c = S.cache[a.id], ms = c?.matches || [], m = nextMatch(a);
+    const soon = isSoon(m);
+    let body;
+    if (!c) body = `<div class="detail">Loading…</div>`;
+    else if (!ms.length) body = `<div class="detail">No fights scheduled yet.</div>`;
+    else if (!m) {
+      const last = ms[ms.length-1];
+      body = `<div class="next"><span class="badge ${last.result==='W'?'w':last.result==='L'?'l':'g'}">${last.result==='W'?'Won last':last.result==='L'?'Eliminated':'Done'}</span></div>`;
+    } else {
+      body = `<div class="next"><span class="mat">Mat ${esc(m.mat)}</span><span class="time">${esc(m.whenTxt.split(' at ').pop())}</span>
+          <span class="cd" data-t="${m.t||''}">${countdown(m.t)}</span>${m.status==='assigned'?'<span class="badge">On deck</span>':''}</div>
+        <div class="detail">${esc(m.whenTxt.split(' at ')[0])}${m.fight?` · Fight <b>${esc(m.fight)}</b>`:''}${m.round?` · ${esc(m.round)}`:''}</div>
+        <div class="detail">vs <b>${esc(m.op?.name||'TBD')}</b>${m.op?.club?` · ${esc(m.op.club)}`:''}</div>
+        <div class="detail">${m.catHref?`<a href="${esc(m.catHref)}" target="_blank" rel="noopener">${esc(m.cat)} ↗</a>`:esc(m.cat)}</div>`;
+    }
+    const done = ms.filter(x => x.status === 'finished');
+    const hist = done.length ? `<div class="hist">${done.map(x => `<div><span class="badge ${x.result==='W'?'w':x.result==='L'?'l':'g'}">${x.result||'–'}</span>
+        ${esc(x.round||'Fight '+x.fight)} vs ${esc(x.op?.name||'')}${x.op?.dq?' ('+esc(x.op.dq)+')':''}${x.me?.dq?' ('+esc(x.me.dq)+')':''}</div>`).join('')}</div>` : '';
+    return `<div class="card ${soon?'soon':''}" style="--c:${esc(f.color)};background:linear-gradient(90deg, ${esc(f.color)}22, var(--card) 60%)">
+      <div class="top"><div><div class="name">${esc(a.name)}</div><span class="folder">${esc(f.name)}</span>
+        ${m?.me?.club ? `<span class="meta"> ${esc(m.me.club)}</span>` : ''}</div>
+        <button class="more" data-a="${a.id}">⋯</button></div>${body}${hist}</div>`;
+  }).join('');
+}
+
+// ---------- sheets ----------
+function openSheet(html){ $('panel').innerHTML = html; $('sheet').classList.add('open'); }
+function closeSheet(){ $('sheet').classList.remove('open'); }
+$('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+
+const folderOptions = sel => S.folders.map(f => `<option value="${f.id}" ${f.id===sel?'selected':''}>${esc(f.name)}</option>`).join('');
+
+async function pickEvent(){
+  openSheet(`<h3>Choose tournament</h3><div class="meta">Loading events…</div>`);
+  try {
+    const evs = await loadEvents();
+    openSheet(`<h3>Choose tournament</h3><div class="list">${evs.map(e => `<button data-ev="${e.id}">${esc(e.name)}</button>`).join('')}</div>`);
+    $('panel').querySelectorAll('[data-ev]').forEach(b => b.onclick = async () => {
+      if (S.eventId !== b.dataset.ev) { S.cache = {}; S.lastRefresh = 0; }
+      S.eventId = b.dataset.ev; S.eventName = b.textContent; save(); closeSheet(); render();
+      try { await loadCompetitors(true); } catch(e){ toast('Could not load athlete list: ' + e.message); }
+      refreshAll(true);
+    });
+  } catch(e){ openSheet(`<h3>Choose tournament</h3><div class="meta">Couldn't reach bjjcompsystem.com (${esc(e.message)}). Check signal and try again.</div>`); }
+}
+
+async function ensureCompetitors(){
+  if (competitors.length) return true;
+  try { await loadCompetitors(); } catch(e){}
+  if (!competitors.length) { toast('Athlete list not published for this event yet.'); return false; }
+  return true;
+}
+
+function addAthlete(id, name, folderId){
+  if (S.athletes.some(a => String(a.id) === String(id))) return false;
+  S.athletes.push({id:String(id), name, folderId}); return true;
+}
+
+async function openAdd(){
+  if (!S.eventId) return pickEvent();
+  openSheet(`<h3>Add athlete</h3><div class="meta">Loading athlete list…</div>`);
+  if (!await ensureCompetitors()) return closeSheet();
+  const def = filter !== 'all' ? filter : S.folders[0]?.id;
+  openSheet(`<h3>Add athlete</h3>
+    <select id="addFolder">${folderOptions(def)}</select>
+    <div style="height:8px"></div><input id="q" type="search" placeholder="Type a name (${competitors.length} registered)" autocomplete="off" autocorrect="off">
+    <div class="list" id="results"></div>`);
+  const q = $('q'); q.focus();
+  q.oninput = () => {
+    const n = norm(q.value); if (n.length < 2) { $('results').innerHTML = ''; return; }
+    const parts = n.split(' ');
+    const hits = competitors.filter(c => { const cn = norm(c.name); return parts.every(p => cn.includes(p)); }).slice(0, 25);
+    $('results').innerHTML = hits.map(c => {
+      const have = S.athletes.some(a => String(a.id) === String(c.id));
+      return `<button data-id="${c.id}" ${have?'disabled style="opacity:.4"':''}>${have?'✓ ':''}${esc(c.name)}</button>`;
+    }).join('') || '<div class="meta">No match.</div>';
+    $('results').querySelectorAll('[data-id]').forEach(b => b.onclick = () => {
+      const c = competitors.find(x => String(x.id) === b.dataset.id);
+      addAthlete(c.id, c.name, $('addFolder').value); save();
+      b.disabled = true; b.style.opacity = .4; b.textContent = '✓ ' + c.name;
+      render(); refreshOne(c.id);
+    });
+  };
+}
+
+async function refreshOne(id){
+  try { const d = await getDoc(`/tournaments/${S.eventId}/tournament_days/by_competitor?competitor_id=${id}`);
+    S.cache[id] = {matches: parseMatches(d, id), at: Date.now()}; save(); render(); checkAlerts(); } catch(e){}
+}
+
+async function openPaste(){
+  if (!S.eventId) return pickEvent();
+  openSheet(`<h3>Paste list</h3><div class="meta">Loading athlete list…</div>`);
+  if (!await ensureCompetitors()) return closeSheet();
+  const def = filter !== 'all' ? filter : S.folders[0]?.id;
+  openSheet(`<h3>Paste list</h3><div class="meta">One name per line (or comma separated).</div>
+    <div style="height:8px"></div><select id="pFolder">${folderOptions(def)}</select>
+    <div style="height:8px"></div><textarea id="pText" rows="8" placeholder="John Smith&#10;Maria Silva"></textarea>
+    <div style="height:8px"></div><button class="primary" id="pGo" style="width:100%">Match & add</button><div id="pOut" class="detail"></div>`);
+  $('pGo').onclick = () => {
+    const lines = $('pText').value.split(/[\n,]/).map(s => s.trim()).filter(Boolean);
+    const added = [], missed = [], multi = [];
+    for (const line of lines) {
+      const n = norm(line), parts = n.split(' ');
+      let hits = competitors.filter(c => norm(c.name) === n);
+      if (!hits.length) hits = competitors.filter(c => { const cn = norm(c.name); return parts.every(p => cn.includes(p)); });
+      if (hits.length === 1) { if (addAthlete(hits[0].id, hits[0].name, $('pFolder').value)) added.push(hits[0].name); }
+      else if (!hits.length) missed.push(line);
+      else multi.push(`${line} (${hits.length} matches, add by search)`);
+    }
+    save(); render();
+    $('pOut').innerHTML = `<p><b>Added ${added.length}</b></p>` +
+      (missed.length ? `<p>Not found: ${missed.map(esc).join(', ')}</p>` : '') +
+      (multi.length ? `<p>Ambiguous: ${multi.map(esc).join(', ')}</p>` : '');
+    if (added.length) refreshAll();
+  };
+}
+
+function openFolders(){
+  const rows = S.folders.map((f, i) => `<div class="frow" data-i="${i}">
+      <input type="color" value="${esc(f.color)}" data-k="color"><input type="text" value="${esc(f.name)}" data-k="name">
+      <button data-mv="-1">↑</button><button data-mv="1">↓</button><button data-del>✕</button></div>`).join('');
+  openSheet(`<h3>Folders</h3><div class="meta">Top folder = highest priority. Tap the color square to change it.</div>${rows}
+    <div style="height:8px"></div><button id="fAdd" style="width:100%">＋ New folder</button>
+    <div style="height:16px"></div><div class="meta">Backup</div><div class="row" style="margin-top:6px">
+    <button id="exp" style="flex:1">Export</button><button id="imp" style="flex:1">Import</button></div>
+    <div style="height:8px"></div><button class="primary" id="fDone" style="width:100%">Done</button>`);
+  $('panel').querySelectorAll('.frow').forEach(r => {
+    const i = +r.dataset.i;
+    r.querySelectorAll('input').forEach(inp => inp.oninput = () => { S.folders[i][inp.dataset.k] = inp.value; save(); render(); });
+    r.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => {
+      const j = i + +b.dataset.mv; if (j < 0 || j >= S.folders.length) return;
+      [S.folders[i], S.folders[j]] = [S.folders[j], S.folders[i]]; save(); render(); openFolders(); });
+    r.querySelector('[data-del]').onclick = () => {
+      const f = S.folders[i], n = S.athletes.filter(a => a.folderId === f.id).length;
+      if (S.folders.length === 1) return toast('Keep at least one folder.');
+      if (!confirm(`Delete "${f.name}"?` + (n ? ` Its ${n} athlete(s) move to "${S.folders[i===0?1:0].name}".` : ''))) return;
+      const to = S.folders[i===0?1:0].id; S.athletes.forEach(a => { if (a.folderId === f.id) a.folderId = to; });
+      S.folders.splice(i, 1); if (filter === f.id) filter = 'all'; save(); render(); openFolders(); };
+  });
+  $('fAdd').onclick = () => { S.folders.push({id:'f'+Date.now(), name:'New folder', color:'#30d158'}); save(); render(); openFolders(); };
+  $('fDone').onclick = closeSheet;
+  $('exp').onclick = async () => {
+    const data = JSON.stringify({folders:S.folders, athletes:S.athletes, eventId:S.eventId, eventName:S.eventName});
+    try { await navigator.clipboard.writeText(data); toast('Copied backup to clipboard. Paste it in Notes.'); } catch(e){ prompt('Copy this backup:', data); }
+  };
+  $('imp').onclick = () => {
+    const txt = prompt('Paste backup text:'); if (!txt) return;
+    try { const d = JSON.parse(txt); if (!Array.isArray(d.folders) || !Array.isArray(d.athletes)) throw 0;
+      Object.assign(S, {folders:d.folders, athletes:d.athletes}); if (d.eventId) Object.assign(S, {eventId:d.eventId, eventName:d.eventName});
+      save(); render(); closeSheet(); refreshAll(); toast('Backup restored.'); } catch(e){ toast('That backup text is not valid.'); }
+  };
+}
+
+function openAthlete(id){
+  const a = S.athletes.find(x => x.id === id); if (!a) return;
+  openSheet(`<h3>${esc(a.name)}</h3><div class="meta">Folder</div>
+    <div class="list">${S.folders.map(f => `<button data-f="${f.id}" ${f.id===a.folderId?'class="chip on"':''}><span class="dot" style="background:${esc(f.color)}"></span>${esc(f.name)}</button>`).join('')}</div>
+    <div style="height:12px"></div><a href="${SITE}/tournaments/${S.eventId}/tournament_days/by_competitor?competitor_id=${a.id}" target="_blank" rel="noopener">Open on bjjcompsystem.com ↗</a>
+    <div style="height:12px"></div><button id="rm" style="width:100%;color:var(--loss)">Remove athlete</button>`);
+  $('panel').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { a.folderId = b.dataset.f; save(); render(); closeSheet(); });
+  $('rm').onclick = () => { S.athletes = S.athletes.filter(x => x.id !== id); delete S.cache[id]; save(); render(); closeSheet(); };
+}
+
+async function enableAlerts(){
+  unlockAudio();
+  if (!('Notification' in window)) {
+    toast(navigator.standalone === false || !window.matchMedia('(display-mode: standalone)').matches
+      ? 'iPhone: tap Share → Add to Home Screen, open MatTrack from there, then tap 🔔 again.'
+      : 'Banner + sound alerts are on (system notifications not supported here).');
+    return;
+  }
+  const p = await Notification.requestPermission();
+  render();
+  toast(p === 'granted' ? 'Alerts on. Keep MatTrack open on screen to get them.' : 'Notifications blocked. You will still get in-app banner + sound.');
+}
+
+// ---------- wiring ----------
+$('eventBtn').onclick = pickEvent;
+$('refreshBtn').onclick = () => { unlockAudio(); refreshAll(true); };
+$('addBtn').onclick = () => { unlockAudio(); openAdd(); };
+$('pasteBtn').onclick = () => { unlockAudio(); openPaste(); };
+$('foldersBtn').onclick = openFolders;
+$('bellBtn').onclick = enableAlerts;
+$('chips').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { filter = b.dataset.f; render(); } };
+$('cards').onclick = e => { const b = e.target.closest('[data-a]'); if (b) openAthlete(b.dataset.a); };
+document.addEventListener('click', unlockAudio, {once:true});
+
+setInterval(() => { if (!document.hidden && Date.now() - S.lastRefresh >= REFRESH_MS - 1000) refreshAll(); }, 15000);
+setInterval(() => { document.querySelectorAll('.cd[data-t]').forEach(el => el.textContent = countdown(+el.dataset.t)); checkAlerts(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - S.lastRefresh >= REFRESH_MS) refreshAll(); });
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+if (S.eventId) { loadCompetitors().catch(()=>{}); if (Date.now() - S.lastRefresh >= REFRESH_MS) refreshAll(); }
+</script>
+</body>
+</html>
