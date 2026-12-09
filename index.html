@@ -12,58 +12,72 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>MatTrack</title>
 <style>
-:root{--bg:#0b0d10;--card:#151920;--line:#262c36;--text:#eef1f5;--dim:#8b95a5;--accent:#ffcc00;--win:#2ecc71;--loss:#ff5c5c}
+:root{--bg:#000;--card:#0e0f12;--line:#23262d;--text:#fff;--dim:#8a909c;--accent:#ffd400;--win:#22d36b;--loss:#ff4040}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
-body{padding:env(safe-area-inset-top) 0 calc(90px + env(safe-area-inset-bottom))}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+body{padding:env(safe-area-inset-top) 0 calc(100px + env(safe-area-inset-bottom))}
 button,input,select,textarea{font:inherit;color:inherit}
 button{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer}
-button.primary{background:var(--accent);color:#111;border-color:var(--accent);font-weight:700}
-input,select,textarea{background:#0f1217;border:1px solid var(--line);border-radius:12px;padding:12px;width:100%}
+button.primary{background:var(--accent);color:#000;border-color:var(--accent);font-weight:800}
+input,select,textarea{background:#0b0c0f;border:1px solid var(--line);border-radius:12px;padding:12px;width:100%}
 a{color:var(--accent)}
-header{position:sticky;top:0;z-index:5;background:rgba(11,13,16,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:10px 14px 8px;border-bottom:1px solid var(--line)}
+input[list=tagList]{text-transform:uppercase}
+header{position:sticky;top:0;z-index:5;background:rgba(0,0,0,.9);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:10px 14px 8px;border-bottom:1px solid var(--line)}
 .row{display:flex;gap:8px;align-items:center}
 .event{flex:1;min-width:0;text-align:left;background:none;border:0;padding:4px 0}
-.event b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.event b{display:block;font-size:20px;font-weight:900;letter-spacing:-.3px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .event small,.meta{color:var(--dim);font-size:12px}
+.event small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon{width:42px;height:42px;padding:0;font-size:18px;flex:none}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
-.chip{flex:none;border-radius:999px;padding:6px 12px;font-size:14px;display:flex;gap:6px;align-items:center}
-.chip.on{background:var(--text);color:#111;border-color:var(--text)}
+.chip{flex:none;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:700;display:flex;gap:6px;align-items:center}
+.chip.t{background:none;border:1.5px solid #fff8;letter-spacing:.5px}
+.chip.on{background:#fff;color:#000;border-color:#fff}
 .dot{width:10px;height:10px;border-radius:50%;flex:none}
-main{padding:10px 12px;display:flex;flex-direction:column;gap:10px}
-.card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 12px 12px 18px;overflow:hidden}
-.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--c)}
+main{padding:4px 12px;display:flex;flex-direction:column;gap:10px}
+.sec{display:flex;align-items:baseline;gap:8px;margin:14px 2px 0;font-size:13px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim)}
+.sec.now{color:var(--accent)}
+.sec span{font-weight:600;letter-spacing:0;text-transform:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .card.soon{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent);animation:pulse 1.6s ease-in-out infinite}
-@keyframes pulse{50%{box-shadow:0 0 0 5px rgba(255,204,0,.35)}}
-.card .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
-.name{font-size:19px;font-weight:700}
-.folder{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--c);color:#111;display:inline-block;margin-top:2px}
-.more{background:none;border:0;padding:4px 8px;font-size:20px;color:var(--dim)}
-.next{margin-top:8px;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
-.mat{font-size:30px;font-weight:800;letter-spacing:-.5px}
-.time{font-size:20px;font-weight:600}
-.cd{font-size:15px;font-weight:700;color:var(--accent)}
-.badge{font-size:11px;font-weight:800;padding:3px 7px;border-radius:6px;background:var(--accent);color:#111;text-transform:uppercase}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(255,212,0,.35)}}
+.band{background:var(--c);color:var(--ink);display:flex;align-items:center;gap:8px;padding:10px 4px 10px 14px}
+.band .name{flex:1;min-width:0;font-size:21px;font-weight:900;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fname{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1px;opacity:.7;flex:none}
+.tag{font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;border:1.5px solid currentColor;border-radius:999px;padding:2px 8px;flex:none}
+.more{background:none;border:0;padding:0 10px;font-size:22px;color:inherit;opacity:.8}
+.body{padding:10px 14px 12px}
+.next{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.mat{font-size:46px;font-weight:900;letter-spacing:-1.5px;line-height:1}
+.mat small{font-size:14px;font-weight:800;letter-spacing:1px;color:var(--dim);margin-right:4px}
+.time{font-size:22px;font-weight:800}
+.cd{font-size:22px;font-weight:900;color:var(--accent);margin-left:auto}
+.badge{font-size:11px;font-weight:800;padding:3px 7px;border-radius:6px;background:var(--accent);color:#000;text-transform:uppercase}
 .badge.w{background:var(--win)}.badge.l{background:var(--loss);color:#fff}.badge.g{background:var(--line);color:var(--dim)}
 .detail{margin-top:6px;font-size:14px;color:var(--dim)}
-.detail b{color:var(--text);font-weight:600}
+.detail b{color:var(--text);font-weight:700}
 .hist{margin-top:8px;border-top:1px solid var(--line);padding-top:6px;font-size:13px;color:var(--dim);display:flex;flex-direction:column;gap:4px}
 .hist div{display:flex;gap:6px;align-items:center}
+.card.sm .band{padding:7px 4px 7px 12px}
+.card.sm .band .name{font-size:17px}
+.card.sm .body{padding:8px 12px 10px}
+.card.sm .mat{font-size:28px;letter-spacing:-.5px}
+.card.sm .time,.card.sm .cd{font-size:17px}
+.card.done{opacity:.5;filter:grayscale(.7)}
 .empty{color:var(--dim);text-align:center;padding:40px 20px}
-.bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(11,13,16,.95);border-top:1px solid var(--line);z-index:5}
-.bar button{flex:1}
+.fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:64px;height:64px;border-radius:50%;background:var(--accent);color:#000;border:0;font-size:36px;font-weight:600;line-height:1;padding:0;box-shadow:0 8px 24px #000c;z-index:5}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:none;align-items:flex-end}
 .sheet.open{display:flex}
-.sheet .panel{background:#11151b;width:100%;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 14px calc(18px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
-.panel h3{margin:0 0 10px}
+.sheet .panel{background:#0d0e11;width:100%;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 14px calc(18px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.panel h3{margin:0 0 10px;font-weight:900;text-transform:uppercase;letter-spacing:.5px}
 .list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .list button{text-align:left;display:flex;gap:8px;align-items:center}
 .frow{display:flex;gap:8px;align-items:center;margin:6px 0}
 .frow input[type=color]{width:48px;height:44px;padding:2px;flex:none}
 .frow input[type=text]{flex:1}
 .frow button{padding:8px 10px}
-#toast{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:30;background:var(--accent);color:#111;font-weight:700;border-radius:14px;padding:14px;display:none}
+#toast{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:30;background:var(--accent);color:#000;font-weight:800;border-radius:14px;padding:14px;display:none}
 .spin{display:inline-block;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 </style>
 </head>
@@ -71,17 +85,14 @@ main{padding:10px 12px;display:flex;flex-direction:column;gap:10px}
 <header>
   <div class="row">
     <button class="event" id="eventBtn"><b id="eventName">Pick an event</b><small id="status">Tap to choose tournament</small></button>
-    <button id="bellBtn" title="Alerts">🔔</button>
-    <button id="refreshBtn" title="Refresh">↻</button>
+    <button class="icon" id="bellBtn" title="Alerts">🔔</button>
+    <button class="icon" id="refreshBtn" title="Refresh">↻</button>
+    <button class="icon" id="foldersBtn" title="Folders">⚙︎</button>
   </div>
   <div class="chips" id="chips"></div>
 </header>
 <main id="cards"></main>
-<div class="bar">
-  <button class="primary" id="addBtn">＋ Add</button>
-  <button id="pasteBtn">Paste list</button>
-  <button id="foldersBtn">Folders</button>
-</div>
+<button class="fab" id="addBtn" aria-label="Add athletes">＋</button>
 <div id="toast"></div>
 
 <div class="sheet" id="sheet"><div class="panel" id="panel"></div></div>
@@ -90,6 +101,8 @@ main{padding:10px 12px;display:flex;flex-direction:column;gap:10px}
 const SITE = 'https://www.bjjcompsystem.com';
 const REFRESH_MS = 120000;      // 2 min auto refresh, only while app is on screen
 const SOON_MIN = 20;            // alert window
+const BIG_MIN = 40;             // big card + "Up now" section
+const HOUR_MIN = 100;           // "Next hour" = the hour after the Up now window
 const KEY = 'mattrack:v1';
 const DEFAULT_FOLDERS = [
   {id:'f1', name:'Priority', color:'#ff3b30'},
@@ -112,6 +125,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
 const folderOf = a => S.folders.find(f => f.id === a.folderId) || {name:'No folder', color:'#666'};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const allTags = () => [...new Set(S.athletes.map(a => a.tag).filter(Boolean))].sort();
+// black text on light folder colors, white on dark
+const ink = hex => { const n = parseInt(String(hex).slice(1), 16); return ((n>>16&255)*299 + (n>>8&255)*587 + (n&255)*114)/1000 > 150 ? '#000' : '#fff'; };
 
 async function getDoc(path){
   const r = await fetch(SITE + path, {cache:'no-store'});
@@ -254,52 +270,69 @@ function countdown(t){
   const h = Math.floor(min/60); return `in ${h}h ${min%60}m`;
 }
 
+function bucket(a){
+  const c = S.cache[a.id], ms = c?.matches || [], m = nextMatch(a);
+  if (c && ms.length && !m) return 'done';
+  if (m?.status === 'assigned') return 'now';
+  if (!m?.t) return 'later';
+  const min = (m.t - Date.now())/60e3;
+  return min < BIG_MIN ? 'now' : min < HOUR_MIN ? 'hour' : 'later';
+}
+
+function cardHtml(a, b){
+  const f = folderOf(a), c = S.cache[a.id], ms = c?.matches || [], m = nextMatch(a);
+  const club = (m || ms[ms.length-1])?.me?.club;
+  let body;
+  if (!c) body = `<div class="detail">Loading…</div>`;
+  else if (!ms.length) body = `<div class="detail">No fights scheduled yet.</div>`;
+  else if (!m) {
+    const last = ms[ms.length-1];
+    body = `<div class="next"><span class="badge ${last.result==='W'?'w':last.result==='L'?'l':'g'}">${last.result==='W'?'Won last':last.result==='L'?'Eliminated':'Done'}</span>${club?`<span class="meta">${esc(club)}</span>`:''}</div>`;
+  } else {
+    body = `<div class="next"><span class="mat"><small>MAT</small>${esc(m.mat)}</span><span class="time">${esc(m.whenTxt.split(' at ').pop())}</span>
+        <span class="cd">${countdown(m.t)}</span></div>
+      <div class="detail">${m.status==='assigned'?'<span class="badge">On deck</span> ':''}${esc(m.whenTxt.split(' at ')[0])}${m.fight?` · Fight <b>${esc(m.fight)}</b>`:''}${m.round?` · ${esc(m.round)}`:''}${club?` · ${esc(club)}`:''}</div>
+      <div class="detail">vs <b>${esc(m.op?.name||'TBD')}</b>${m.op?.club?` · ${esc(m.op.club)}`:''}</div>
+      <div class="detail">${m.catHref?`<a href="${esc(m.catHref)}" target="_blank" rel="noopener">${esc(m.cat)} ↗</a>`:esc(m.cat)}</div>`;
+  }
+  const done = ms.filter(x => x.status === 'finished');
+  const hist = done.length ? `<div class="hist">${done.map(x => `<div><span class="badge ${x.result==='W'?'w':x.result==='L'?'l':'g'}">${x.result||'–'}</span>
+      ${esc(x.round||'Fight '+x.fight)} vs ${esc(x.op?.name||'')}${x.op?.dq?' ('+esc(x.op.dq)+')':''}${x.me?.dq?' ('+esc(x.me.dq)+')':''}</div>`).join('')}</div>` : '';
+  const cls = b === 'now' ? '' : b === 'done' ? 'sm done' : 'sm';
+  return `<div class="card ${cls} ${isSoon(m)?'soon':''}" style="--c:${esc(f.color)};--ink:${ink(f.color)}">
+    <div class="band"><span class="name">${esc(a.name)}</span>${a.tag?`<span class="tag">${esc(a.tag)}</span>`:''}<span class="fname">${esc(f.name)}</span><button class="more" data-a="${a.id}">⋯</button></div>
+    <div class="body">${body}${hist}</div></div>`;
+}
+
 function render(){
   $('eventName').textContent = S.eventName || 'Pick an event';
   $('status').textContent = S.eventId
-    ? (S.lastRefresh ? `Updated ${new Date(S.lastRefresh).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})} · auto every 2 min` : 'Not refreshed yet')
+    ? (S.lastRefresh ? `Updated ${new Date(S.lastRefresh).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})} · auto 2 min` : 'Not refreshed yet')
     : 'Tap to choose tournament';
   $('bellBtn').style.opacity = ('Notification' in window && Notification.permission === 'granted') ? 1 : .45;
 
-  const counts = {}; S.athletes.forEach(a => counts[a.folderId] = (counts[a.folderId]||0)+1);
+  const tags = allTags(), chipScroll = $('chips').scrollLeft;
+  if (filter.startsWith('t:') && !tags.includes(filter.slice(2))) filter = 'all';
+  const counts = {}; S.athletes.forEach(a => { counts[a.folderId] = (counts[a.folderId]||0)+1; if (a.tag) counts['t:'+a.tag] = (counts['t:'+a.tag]||0)+1; });
   $('chips').innerHTML = `<button class="chip ${filter==='all'?'on':''}" data-f="all">All ${S.athletes.length}</button>` +
-    S.folders.map(f => `<button class="chip ${filter===f.id?'on':''}" data-f="${f.id}"><span class="dot" style="background:${esc(f.color)}"></span>${esc(f.name)} ${counts[f.id]||0}</button>`).join('');
+    S.folders.map(f => `<button class="chip ${filter===f.id?'on':''}" data-f="${f.id}"><span class="dot" style="background:${esc(f.color)}"></span>${esc(f.name)} ${counts[f.id]||0}</button>`).join('') +
+    tags.map(t => `<button class="chip t ${filter==='t:'+t?'on':''}" data-f="t:${esc(t)}">${esc(t)} ${counts['t:'+t]}</button>`).join('');
+  $('chips').scrollLeft = chipScroll; // 30s re-render must not jump the chip row
 
-  const list = S.athletes.filter(a => filter === 'all' || a.folderId === filter);
+  const list = S.athletes.filter(a => filter === 'all' || a.folderId === filter || filter === 't:' + a.tag);
   if (!S.eventId) { $('cards').innerHTML = `<div class="empty">Tap the header to pick your tournament.</div>`; return; }
-  if (!list.length) { $('cards').innerHTML = `<div class="empty">No athletes here yet.<br>Tap <b>＋ Add athlete</b> or <b>Paste list</b>.</div>`; return; }
+  if (!list.length) { $('cards').innerHTML = `<div class="empty">No athletes here yet.<br>Tap <b>＋</b> to add or paste a list.</div>`; return; }
 
   const prio = id => { const i = S.folders.findIndex(f => f.id === id); return i < 0 ? 99 : i; };
   list.sort((a,b) => {
-    const ma = nextMatch(a), mb = nextMatch(b);
-    const ta = ma?.t ?? 9e15, tb = mb?.t ?? 9e15;
+    const ta = nextMatch(a)?.t ?? 9e15, tb = nextMatch(b)?.t ?? 9e15;
     return ta - tb || prio(a.folderId) - prio(b.folderId) || a.name.localeCompare(b.name);
   });
-
-  $('cards').innerHTML = list.map(a => {
-    const f = folderOf(a), c = S.cache[a.id], ms = c?.matches || [], m = nextMatch(a);
-    const soon = isSoon(m);
-    let body;
-    if (!c) body = `<div class="detail">Loading…</div>`;
-    else if (!ms.length) body = `<div class="detail">No fights scheduled yet.</div>`;
-    else if (!m) {
-      const last = ms[ms.length-1];
-      body = `<div class="next"><span class="badge ${last.result==='W'?'w':last.result==='L'?'l':'g'}">${last.result==='W'?'Won last':last.result==='L'?'Eliminated':'Done'}</span></div>`;
-    } else {
-      body = `<div class="next"><span class="mat">Mat ${esc(m.mat)}</span><span class="time">${esc(m.whenTxt.split(' at ').pop())}</span>
-          <span class="cd" data-t="${m.t||''}">${countdown(m.t)}</span>${m.status==='assigned'?'<span class="badge">On deck</span>':''}</div>
-        <div class="detail">${esc(m.whenTxt.split(' at ')[0])}${m.fight?` · Fight <b>${esc(m.fight)}</b>`:''}${m.round?` · ${esc(m.round)}`:''}</div>
-        <div class="detail">vs <b>${esc(m.op?.name||'TBD')}</b>${m.op?.club?` · ${esc(m.op.club)}`:''}</div>
-        <div class="detail">${m.catHref?`<a href="${esc(m.catHref)}" target="_blank" rel="noopener">${esc(m.cat)} ↗</a>`:esc(m.cat)}</div>`;
-    }
-    const done = ms.filter(x => x.status === 'finished');
-    const hist = done.length ? `<div class="hist">${done.map(x => `<div><span class="badge ${x.result==='W'?'w':x.result==='L'?'l':'g'}">${x.result||'–'}</span>
-        ${esc(x.round||'Fight '+x.fight)} vs ${esc(x.op?.name||'')}${x.op?.dq?' ('+esc(x.op.dq)+')':''}${x.me?.dq?' ('+esc(x.me.dq)+')':''}</div>`).join('')}</div>` : '';
-    return `<div class="card ${soon?'soon':''}" style="--c:${esc(f.color)};background:linear-gradient(90deg, ${esc(f.color)}22, var(--card) 60%)">
-      <div class="top"><div><div class="name">${esc(a.name)}</div><span class="folder">${esc(f.name)}</span>
-        ${m?.me?.club ? `<span class="meta"> ${esc(m.me.club)}</span>` : ''}</div>
-        <button class="more" data-a="${a.id}">⋯</button></div>${body}${hist}</div>`;
-  }).join('');
+  const groups = {now:[], hour:[], later:[], done:[]};
+  list.forEach(a => groups[bucket(a)].push(a));
+  const SECS = [['now','Up now',`next ${BIG_MIN} min`], ['hour','Next hour',''], ['later','Later',''], ['done','Finished','']];
+  $('cards').innerHTML = SECS.filter(([k]) => groups[k].length).map(([k, label, sub]) =>
+    `<div class="sec ${k}">${label} <span>${groups[k].length}${sub?' · '+sub:''}</span></div>` + groups[k].map(a => cardHtml(a, k)).join('')).join('');
 }
 
 // ---------- sheets ----------
@@ -330,18 +363,31 @@ async function ensureCompetitors(){
   return true;
 }
 
-function addAthlete(id, name, folderId){
+function addAthlete(id, name, folderId, tag){
   if (S.athletes.some(a => String(a.id) === String(id))) return false;
-  S.athletes.push({id:String(id), name, folderId}); return true;
+  S.athletes.push({id:String(id), name, folderId, tag: tag || ''}); return true;
+}
+const defFolder = () => S.folders.some(f => f.id === filter) ? filter : S.folders[0]?.id;
+const defTag = () => filter.startsWith('t:') ? filter.slice(2) : '';
+const tagField = (id, val) => `<input id="${id}" list="tagList" value="${esc(val)}" placeholder="Group tag (optional), e.g. LXB" autocapitalize="characters" autocomplete="off" autocorrect="off">
+  <datalist id="tagList">${allTags().map(t => `<option value="${esc(t)}">`).join('')}</datalist>`;
+const readTag = id => $(id).value.trim().toUpperCase().slice(0, 16);
+
+function openPlus(){
+  if (!S.eventId) return pickEvent();
+  openSheet(`<h3>Add athletes</h3><div class="list">
+    <button class="primary" id="plusSearch">Search by name</button>
+    <button id="plusPaste">Paste a list</button></div>`);
+  $('plusSearch').onclick = openAdd; $('plusPaste').onclick = openPaste;
 }
 
 async function openAdd(){
   if (!S.eventId) return pickEvent();
   openSheet(`<h3>Add athlete</h3><div class="meta">Loading athlete list…</div>`);
   if (!await ensureCompetitors()) return closeSheet();
-  const def = filter !== 'all' ? filter : S.folders[0]?.id;
   openSheet(`<h3>Add athlete</h3>
-    <select id="addFolder">${folderOptions(def)}</select>
+    <select id="addFolder">${folderOptions(defFolder())}</select>
+    <div style="height:8px"></div>${tagField('addTag', defTag())}
     <div style="height:8px"></div><input id="q" type="search" placeholder="Type a name (${competitors.length} registered)" autocomplete="off" autocorrect="off">
     <div class="list" id="results"></div>`);
   const q = $('q'); q.focus();
@@ -355,7 +401,7 @@ async function openAdd(){
     }).join('') || '<div class="meta">No match.</div>';
     $('results').querySelectorAll('[data-id]').forEach(b => b.onclick = () => {
       const c = competitors.find(x => String(x.id) === b.dataset.id);
-      addAthlete(c.id, c.name, $('addFolder').value); save();
+      addAthlete(c.id, c.name, $('addFolder').value, readTag('addTag')); save();
       b.disabled = true; b.style.opacity = .4; b.textContent = '✓ ' + c.name;
       render(); refreshOne(c.id);
     });
@@ -371,9 +417,9 @@ async function openPaste(){
   if (!S.eventId) return pickEvent();
   openSheet(`<h3>Paste list</h3><div class="meta">Loading athlete list…</div>`);
   if (!await ensureCompetitors()) return closeSheet();
-  const def = filter !== 'all' ? filter : S.folders[0]?.id;
-  openSheet(`<h3>Paste list</h3><div class="meta">One name per line (or comma separated).</div>
-    <div style="height:8px"></div><select id="pFolder">${folderOptions(def)}</select>
+  openSheet(`<h3>Paste list</h3><div class="meta">One name per line (or comma separated). Folder and tag apply to the whole list.</div>
+    <div style="height:8px"></div><select id="pFolder">${folderOptions(defFolder())}</select>
+    <div style="height:8px"></div>${tagField('pTag', defTag())}
     <div style="height:8px"></div><textarea id="pText" rows="8" placeholder="John Smith&#10;Maria Silva"></textarea>
     <div style="height:8px"></div><button class="primary" id="pGo" style="width:100%">Match & add</button><div id="pOut" class="detail"></div>`);
   $('pGo').onclick = () => {
@@ -383,7 +429,7 @@ async function openPaste(){
       const n = norm(line), parts = n.split(' ');
       let hits = competitors.filter(c => norm(c.name) === n);
       if (!hits.length) hits = competitors.filter(c => { const cn = norm(c.name); return parts.every(p => cn.includes(p)); });
-      if (hits.length === 1) { if (addAthlete(hits[0].id, hits[0].name, $('pFolder').value)) added.push(hits[0].name); }
+      if (hits.length === 1) { if (addAthlete(hits[0].id, hits[0].name, $('pFolder').value, readTag('pTag'))) added.push(hits[0].name); }
       else if (!hits.length) missed.push(line);
       else multi.push(`${line} (${hits.length} matches, add by search)`);
     }
@@ -435,9 +481,11 @@ function openAthlete(id){
   const a = S.athletes.find(x => x.id === id); if (!a) return;
   openSheet(`<h3>${esc(a.name)}</h3><div class="meta">Folder</div>
     <div class="list">${S.folders.map(f => `<button data-f="${f.id}" ${f.id===a.folderId?'class="chip on"':''}><span class="dot" style="background:${esc(f.color)}"></span>${esc(f.name)}</button>`).join('')}</div>
+    <div style="height:12px"></div><div class="meta">Group tag</div><div style="height:6px"></div>${tagField('aTag', a.tag || '')}
     <div style="height:12px"></div><a href="${SITE}/tournaments/${S.eventId}/tournament_days/by_competitor?competitor_id=${a.id}" target="_blank" rel="noopener">Open on bjjcompsystem.com ↗</a>
     <div style="height:12px"></div><button id="rm" style="width:100%;color:var(--loss)">Remove athlete</button>`);
   $('panel').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { a.folderId = b.dataset.f; save(); render(); closeSheet(); });
+  $('aTag').onchange = () => { a.tag = readTag('aTag'); save(); render(); };
   $('rm').onclick = () => { S.athletes = S.athletes.filter(x => x.id !== id); delete S.cache[id]; save(); render(); closeSheet(); };
 }
 
@@ -457,8 +505,7 @@ async function enableAlerts(){
 // ---------- wiring ----------
 $('eventBtn').onclick = pickEvent;
 $('refreshBtn').onclick = () => { unlockAudio(); refreshAll(true); };
-$('addBtn').onclick = () => { unlockAudio(); openAdd(); };
-$('pasteBtn').onclick = () => { unlockAudio(); openPaste(); };
+$('addBtn').onclick = () => { unlockAudio(); openPlus(); };
 $('foldersBtn').onclick = openFolders;
 $('bellBtn').onclick = enableAlerts;
 $('chips').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { filter = b.dataset.f; render(); } };
@@ -466,7 +513,7 @@ $('cards').onclick = e => { const b = e.target.closest('[data-a]'); if (b) openA
 document.addEventListener('click', unlockAudio, {once:true});
 
 setInterval(() => { if (!document.hidden && Date.now() - S.lastRefresh >= REFRESH_MS - 1000) refreshAll(); }, 15000);
-setInterval(() => { document.querySelectorAll('.cd[data-t]').forEach(el => el.textContent = countdown(+el.dataset.t)); checkAlerts(); }, 30000);
+setInterval(() => { render(); checkAlerts(); }, 30000); // re-render so countdowns and sections move
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - S.lastRefresh >= REFRESH_MS) refreshAll(); });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
