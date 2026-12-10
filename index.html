@@ -148,6 +148,8 @@ function save(){ localStorage.setItem(KEY, JSON.stringify(S)); scheduleSync(); }
 // it every 15 s. Edits made offline wait in the diff against `base` and go out on the next sync.
 const SYNC_URL = 'https://mattrack-sync.logan-506.workers.dev/board' + (location.hostname === 'localhost' ? '?b=test' : ''); // localhost uses a test board
 const VIEW_URL = SYNC_URL.replace('/board', '/view');
+// ?tag=STANDARD: a view-only link that shows just that team (tag) to whoever opens it
+const ONLY_TAG = (new URLSearchParams(location.search).get('tag') || '').trim().toUpperCase();
 async function pullView(){
   if (syncKey() || (S.athletes.length && !S.viewer)) return; // never overwrite a list this phone owns
   try {
@@ -155,7 +157,7 @@ async function pullView(){
     const d = await r.json(), had = new Set(S.athletes.map(a => a.id)), moved = d.eventId !== S.eventId;
     if (moved) { S.cache = {}; S.lastRefresh = 0; competitors = []; }
     Object.assign(S, {viewer:true, eventId:d.eventId, eventName:d.eventName, folders:d.folders || DEFAULT_FOLDERS,
-      athletes:d.athletes});
+      athletes: ONLY_TAG ? d.athletes.filter(a => String(a.tag || '').toUpperCase() === ONLY_TAG) : d.athletes});
     save(); render();
     if (moved || S.athletes.some(a => !had.has(a.id))) refreshAll();
   } catch(e){} // no signal: keep what we have
