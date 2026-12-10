@@ -96,6 +96,7 @@ main{padding:4px 14px;display:flex;flex-direction:column;gap:12px}
 .pick{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}
 .pick input{width:22px;height:22px;padding:0;flex:none;accent-color:#111}
 #toast{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:30;background:#111;color:#fff;font-weight:700;border-radius:16px;padding:14px;display:none;white-space:pre-line;max-height:60vh;overflow:auto}
+body.viewer #addBtn,body.viewer .more,body.viewer .edit{display:none}
 .spin{display:inline-block;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 </style>
 </head>
@@ -144,6 +145,19 @@ function save(){ localStorage.setItem(KEY, JSON.stringify(S)); scheduleSync(); }
 // Every change becomes a small op (put/del athlete, folders, event) sent to one shared board; the phone polls
 // it every 15 s. Edits made offline wait in the diff against `base` and go out on the next sync.
 const SYNC_URL = 'https://mattrack-sync.logan-506.workers.dev/board' + (location.hostname === 'localhost' ? '?b=test' : ''); // localhost uses a test board
+const VIEW_URL = SYNC_URL.replace('/board', '/view');
+async function pullView(){
+  if (syncKey() || (S.athletes.length && !S.viewer)) return; // never overwrite a list this phone owns
+  try {
+    const r = await fetch(VIEW_URL, {cache:'no-store'}); if (!r.ok) return;
+    const d = await r.json(), had = new Set(S.athletes.map(a => a.id)), moved = d.eventId !== S.eventId;
+    if (moved) { S.cache = {}; S.lastRefresh = 0; competitors = []; }
+    Object.assign(S, {viewer:true, eventId:d.eventId, eventName:d.eventName, folders:[{id:'view', name:'', color:'#bbbbbb'}],
+      athletes:d.athletes.map(a => ({id:a.id, name:a.name, folderId:'view', tag:'', pkg:''}))});
+    save(); render();
+    if (moved || S.athletes.some(a => !had.has(a.id))) refreshAll();
+  } catch(e){} // no signal: keep what we have
+}
 const syncKey = () => localStorage.getItem('mattrack:sync') || '';
 let base = JSON.parse(localStorage.getItem('mattrack:base') || 'null');   // last board seen from the server
 let syncTimer, syncing = false, syncAgain = false, syncErr = '', lastSync = 0;
@@ -427,6 +441,7 @@ function cardHtml(a, b){
 }
 
 function render(){
+  document.body.classList.toggle('viewer', !!S.viewer);
   $('eventName').textContent = S.eventName || 'Pick an event';
   const loaded = S.athletes.map(a => S.cache[a.id]?.at).filter(Boolean); // oldest good load, not the last attempt
   $('status').textContent = S.eventId
@@ -438,7 +453,7 @@ function render(){
   if (filter.startsWith('t:') && !tags.includes(filter.slice(2))) filter = 'all';
   const counts = {}; S.athletes.forEach(a => { counts[a.folderId] = (counts[a.folderId]||0)+1; if (a.tag) counts['t:'+a.tag] = (counts['t:'+a.tag]||0)+1; });
   $('chips').innerHTML = `<button class="chip ${filter==='all'?'on':''}" data-f="all"><span class="dot" style="background:var(--live)"></span>All ${S.athletes.length}</button>` +
-    S.folders.map(f => `<button class="chip ${filter===f.id?'on':''}" data-f="${f.id}"><span class="dot" style="background:${esc(f.color)}"></span>${esc(f.name)} ${counts[f.id]||0}</button>`).join('') +
+    (S.viewer ? [] : S.folders).map(f => `<button class="chip ${filter===f.id?'on':''}" data-f="${f.id}"><span class="dot" style="background:${esc(f.color)}"></span>${esc(f.name)} ${counts[f.id]||0}</button>`).join('') +
     `<button class="chip ${filter==='past'?'on':''}" data-f="past">Past matches ${S.athletes.flatMap(finished).length}</button>` +
     tags.map(t => `<button class="chip t ${filter==='t:'+t?'on':''}" data-f="t:${esc(t)}">${esc(t)} ${counts['t:'+t]}</button>`).join('');
   $('chips').scrollLeft = chipScroll; // 30s re-render must not jump the chip row
@@ -475,6 +490,7 @@ $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSh
 const folderOptions = sel => S.folders.map(f => `<option value="${f.id}" ${f.id===sel?'selected':''}>${esc(f.name)}</option>`).join('');
 
 async function pickEvent(){
+  if (S.viewer) return;
   openSheet(`<h3>Choose tournament</h3><div class="meta">Loading events…</div>`);
   try {
     const evs = await loadEvents();
@@ -579,10 +595,10 @@ function openFolders(){
   const rows = S.folders.map((f, i) => `<div class="frow" data-i="${i}">
       <input type="color" value="${esc(f.color)}" data-k="color"><input type="text" value="${esc(f.name)}" data-k="name">
       <button data-mv="-1">↑</button><button data-mv="1">↓</button><button data-del>✕</button></div>`).join('');
-  openSheet(`<h3>Folders</h3><div class="meta">Top folder = highest priority. Tap the color square to change it.</div>${rows}
+  openSheet(`<div class="edit"><h3>Folders</h3><div class="meta">Top folder = highest priority. Tap the color square to change it.</div>${rows}
     <div style="height:8px"></div><button id="fAdd" style="width:100%">＋ New folder</button>
     <div style="height:16px"></div><div class="meta">Backup</div><div class="row" style="margin-top:6px">
-    <button id="exp" style="flex:1">Export</button><button id="imp" style="flex:1">Import</button></div>
+    <button id="exp" style="flex:1">Export</button><button id="imp" style="flex:1">Import</button></div></div>
     <div style="height:16px"></div><div class="meta">Shared list with Nolan: same sync code on both phones. ${syncKey() ? (syncErr ? 'Error: ' + esc(syncErr) : lastSync ? 'Synced ' + new Date(lastSync).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) : 'Connecting…') : 'Off.'}</div>
     <div class="row" style="margin-top:6px"><input id="syncCode" type="text" value="${esc(syncKey())}" placeholder="Sync code" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" style="flex:1"><button id="syncSave">Save</button></div>
     <div style="height:8px"></div><button class="primary" id="fDone" style="width:100%">Done</button>`);
@@ -603,9 +619,10 @@ function openFolders(){
   $('fDone').onclick = closeSheet;
   $('syncSave').onclick = () => {
     const code = $('syncCode').value.trim();
-    if (code !== syncKey()) { localStorage.setItem('mattrack:sync', code); base = null; localStorage.removeItem('mattrack:base'); } // same code: keep unsent changes
+    if (code !== syncKey()) { if (S.viewer) { delete S.viewer; Object.assign(S, {athletes:[], folders:DEFAULT_FOLDERS.map(f => ({...f})), eventId:null, cache:{}}); } // the view copy must never be sent to the shared list
+      localStorage.setItem('mattrack:sync', code); base = null; localStorage.removeItem('mattrack:base'); } // same code: keep unsent changes
     syncErr = '';
-    toast(syncKey() ? 'Sync on. Pulling the shared list…' : 'Sync off.'); sync().then(() => { if ($('syncCode')) openFolders(); });
+    toast(syncKey() ? 'Sync on. Pulling the shared list…' : 'Sync off.'); sync().then(pullView).then(() => { if ($('syncCode')) openFolders(); });
   };
   $('exp').onclick = async () => {
     const data = JSON.stringify({folders:S.folders, athletes:S.athletes, eventId:S.eventId, eventName:S.eventName});
@@ -693,6 +710,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && Da
 setInterval(() => { if (!document.hidden) sync(); }, 15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
 sync();
+setInterval(() => { if (!document.hidden) pullView(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pullView(); });
+pullView();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();

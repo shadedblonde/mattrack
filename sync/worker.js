@@ -52,12 +52,14 @@ export default {
       "Access-Control-Allow-Headers": "Content-Type, X-Key", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Vary": "Origin" };
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     let res;
-    if (new URL(req.url).pathname !== "/board") res = new Response("Not found", { status: 404 });
+    const url = new URL(req.url);
+    const board = () => env.BOARD.get(env.BOARD.idFromName(url.searchParams.get("b") === "test" ? "test" : "main")); // ?b=test: dev board, used on localhost
+    if (url.pathname === "/view" && req.method === "GET") { // public, no code: event and names ONLY (no folders, tags or packages)
+      const d = await (await board().fetch(req)).json();
+      res = Response.json({ eventId: d.eventId, eventName: d.eventName, athletes: d.athletes.map(({ id, name }) => ({ id, name })) });
+    } else if (url.pathname !== "/board") res = new Response("Not found", { status: 404 });
     else if (!(await keyOk(req.headers.get("X-Key"), env.SYNC_KEY))) res = Response.json({ error: "Wrong sync code." }, { status: 401 });
-    else { // ?b=test: separate dev board, used by the app on localhost
-      const name = new URL(req.url).searchParams.get("b") === "test" ? "test" : "main";
-      res = await env.BOARD.get(env.BOARD.idFromName(name)).fetch(req);
-    }
+    else res = await board().fetch(req);
     res = new Response(res.body, { status: res.status, headers: res.headers });
     for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
     return res;

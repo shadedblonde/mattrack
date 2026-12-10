@@ -16,6 +16,14 @@ assert.equal(m.doc.rev, 2);
 assert.equal((await post(Array.from({ length: 501 }, (_, i) => put('x' + i)))).status, 413);
 assert.equal(m.doc.athletes.length, 2, 'oversize batch changes nothing');
 
+// public view: names only, no code needed
+const { default: worker } = await import('data:text/javascript,' + encodeURIComponent(src));
+const env = { BOARD: { idFromName: n => n, get: () => ({ fetch: async () => Response.json({ eventId: '1', eventName: 'E', folders: [1], athletes: [{ id: '1', name: 'a', folderId: 'f1', tag: 'T', pkg: 'P' }] }) }) } };
+const view = await (await worker.fetch(new Request('https://x/view'), env)).json();
+assert.deepEqual(view, { eventId: '1', eventName: 'E', athletes: [{ id: '1', name: 'a' }] });
+assert.equal((await worker.fetch(new Request('https://x/board'), env)).status, 401, 'full board still needs the code');
+assert.equal((await worker.fetch(new Request('https://x/view', { method: 'POST' }), env)).status, 404, 'view cannot write');
+
 // app: functions cut out of index.html
 const html = read('index.html');
 const cut = (from, to) => { const a = html.indexOf(from), b = html.indexOf(to, a); assert(a >= 0 && b > a, from); return html.slice(a, b); };
