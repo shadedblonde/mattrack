@@ -374,7 +374,7 @@ function divisionHtml(m){
 // covering = booked (has a package) and not marked out / do not film
 const covered = a => !!a?.pkg && !/\bout\b|not film/i.test(a.pkg);
 const ourByName = n => S.athletes.find(a => norm(a.name) === norm(n || ''));
-const whoHtml = (name, p, cov) => `<div class="who"><b>${esc(name || 'TBD')}${cov ? '<span class="cov" title="Covering" aria-label="Covering"></span>' : ''}</b>${p && (p.club || p.seed) ? `<small>${[p.club, p.seed && 'Seed ' + p.seed].filter(Boolean).map(esc).join(' · ')}</small>` : ''}</div>`;
+const whoHtml = (name, p, cov) => `<div class="who"><b>${esc(name || 'TBD')}${cov ? '<span class="cov" title="On our list" aria-label="On our list"></span>' : ''}</b>${p && (p.club || p.seed) ? `<small>${[p.club, p.seed && 'Seed ' + p.seed].filter(Boolean).map(esc).join(' · ')}</small>` : ''}</div>`;
 
 function cardHtml(a, b){
   const f = folderOf(a), c = S.cache[a.id], ms = c?.matches || [], m = nextMatch(a), last = ms[ms.length-1];
@@ -384,16 +384,16 @@ function cardHtml(a, b){
     const [day, time] = m.whenTxt.split(' at ');
     mid = `<div class="when"><span class="time">${esc(time || '')}</span><span class="cd">${m.t ? countdown(m.t) : m.status === 'assigned' ? 'ON DECK' : ''}</span>
       <span class="where">${esc(day || '')}${m.round ? ' · ' + esc(m.round) : ''} · Mat <b>${esc(m.mat)}</b>${m.fight ? ' · Fight <b>' + esc(m.fight) + '</b>' : ''}</span></div>${m.cat ? divisionHtml(m) : ''}`;
-    box = whoHtml(a.name, m.me, covered(a)) + `<div class="vs">VS</div>` + whoHtml(m.op?.name, m.op, covered(ourByName(m.op?.name)));
+    box = whoHtml(a.name, m.me, true) + `<div class="vs">VS</div>` + whoHtml(m.op?.name, m.op, !!ourByName(m.op?.name));
   } else {
-    box = whoHtml(a.name, last?.me, covered(a));
+    box = whoHtml(a.name, last?.me, true);
     if (!c) mid = `<div class="detail">Loading…</div>`;
     else if (!ms.length) mid = `<div class="detail">No fights scheduled yet.</div>`;
     else mid = `<div class="when"><span class="badge ${last.result==='W'?'w':last.result==='L'?'l':'g'}">${last.result==='W'?'Won last':last.result==='L'?'Eliminated':'Done'}</span></div>${last.cat ? divisionHtml(last) : ''}`;
   }
   const done = ms.filter(x => x.status === 'finished');
   const hist = done.length ? `<div class="hist">${done.map(x => `<div><span class="badge ${x.result==='W'?'w':x.result==='L'?'l':'g'}">${x.result||'–'}</span>
-      ${esc(x.round||'Fight '+x.fight)} vs ${esc(x.op?.name||'')}${x.op?.dq?' ('+esc(x.op.dq)+')':''}${x.me?.dq?' ('+esc(x.me.dq)+')':''}</div>`).join('')}</div>` : '';
+      ${esc(x.round||'Fight '+x.fight)} vs ${esc(x.op?.name||'')}${ourByName(x.op?.name) ? '<span class="cov"></span>' : ''}${x.op?.dq?' ('+esc(x.op.dq)+')':''}${x.me?.dq?' ('+esc(x.me.dq)+')':''}</div>`).join('')}</div>` : '';
   const cls = b === 'now' ? '' : b === 'done' ? 'sm done' : 'sm';
   return `<div class="card ${cls} ${isSoon(m)?'soon':''}" style="--c:${esc(f.color)}">${top}${mid}<div class="box">${box}</div>${hist}</div>`;
 }
