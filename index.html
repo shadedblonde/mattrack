@@ -61,6 +61,7 @@ main{padding:4px 14px;display:flex;flex-direction:column;gap:12px}
 .belt{width:52px;height:15px;flex:none;background:linear-gradient(90deg,var(--b) 50%,var(--t) 50%);border:1px solid #0002}
 .box{background:var(--box);border-radius:18px;padding:12px 14px;margin-top:10px}
 .who b{display:block;font-size:19px;font-weight:800;text-transform:uppercase;letter-spacing:-.2px}
+.cov{display:inline-block;vertical-align:3px;margin-left:8px;font-size:10px;font-weight:800;letter-spacing:1px;background:var(--live);color:#fff;border-radius:999px;padding:2px 7px}
 .who small{display:block;color:#7a7a7a;font-size:14px;margin-top:2px}
 .vs{display:flex;align-items:center;gap:10px;margin:8px 0;color:#9a9a9a;font-size:13px;letter-spacing:2px}
 .vs::before,.vs::after{content:"";flex:1;height:1px;background:#d9d7d3}
@@ -198,7 +199,7 @@ function adopt(doc, later){
   const s = applyOps(JSON.parse(JSON.stringify(doc)), later);
   S.athletes = s.athletes; if (s.folders) S.folders = s.folders;
   if (s.eventId && s.eventId !== evBefore) Object.assign(S, {eventId:s.eventId, eventName:s.eventName, cache:{}, lastRefresh:0});
-  if (filter !== 'all' && !filter.startsWith('t:') && !S.folders.some(f => f.id === filter)) filter = 'all';
+  if (filter !== 'all' && filter !== 'cov' && !filter.startsWith('t:') && !S.folders.some(f => f.id === filter)) filter = 'all';
   localStorage.setItem(KEY, JSON.stringify(S));
   if (later.length) scheduleSync();
   render();
@@ -370,7 +371,10 @@ function divisionHtml(m){
   const bar = belt ? `<span class="belt" style="--b:${BELTS[belt]};--t:${belt === 'black' ? '#d0021b' : '#111'}"></span>` : '';
   return `<div class="div">${bar}${m.catHref ? `<a href="${esc(m.catHref)}" target="_blank" rel="noopener">${txt}</a>` : txt}</div>`;
 }
-const whoHtml = (name, p) => `<div class="who"><b>${esc(name || 'TBD')}</b>${p && (p.club || p.seed) ? `<small>${[p.club, p.seed && 'Seed ' + p.seed].filter(Boolean).map(esc).join(' · ')}</small>` : ''}</div>`;
+// covering = booked (has a package) and not marked out / do not film
+const covered = a => !!a?.pkg && !/\bout\b|not film/i.test(a.pkg);
+const ourByName = n => S.athletes.find(a => norm(a.name) === norm(n || ''));
+const whoHtml = (name, p, cov) => `<div class="who"><b>${esc(name || 'TBD')}${cov ? '<span class="cov">📷 COVERING</span>' : ''}</b>${p && (p.club || p.seed) ? `<small>${[p.club, p.seed && 'Seed ' + p.seed].filter(Boolean).map(esc).join(' · ')}</small>` : ''}</div>`;
 
 function cardHtml(a, b){
   const f = folderOf(a), c = S.cache[a.id], ms = c?.matches || [], m = nextMatch(a), last = ms[ms.length-1];
@@ -380,9 +384,9 @@ function cardHtml(a, b){
     const [day, time] = m.whenTxt.split(' at ');
     mid = `<div class="when"><span class="time">${esc(time || '')}</span><span class="cd">${m.t ? countdown(m.t) : m.status === 'assigned' ? 'ON DECK' : ''}</span>
       <span class="where">${esc(day || '')}${m.round ? ' · ' + esc(m.round) : ''} · Mat <b>${esc(m.mat)}</b>${m.fight ? ' · Fight <b>' + esc(m.fight) + '</b>' : ''}</span></div>${m.cat ? divisionHtml(m) : ''}`;
-    box = whoHtml(a.name, m.me) + `<div class="vs">VS</div>` + whoHtml(m.op?.name, m.op);
+    box = whoHtml(a.name, m.me, covered(a)) + `<div class="vs">VS</div>` + whoHtml(m.op?.name, m.op, covered(ourByName(m.op?.name)));
   } else {
-    box = whoHtml(a.name, last?.me);
+    box = whoHtml(a.name, last?.me, covered(a));
     if (!c) mid = `<div class="detail">Loading…</div>`;
     else if (!ms.length) mid = `<div class="detail">No fights scheduled yet.</div>`;
     else mid = `<div class="when"><span class="badge ${last.result==='W'?'w':last.result==='L'?'l':'g'}">${last.result==='W'?'Won last':last.result==='L'?'Eliminated':'Done'}</span></div>${last.cat ? divisionHtml(last) : ''}`;
@@ -405,11 +409,12 @@ function render(){
   if (filter.startsWith('t:') && !tags.includes(filter.slice(2))) filter = 'all';
   const counts = {}; S.athletes.forEach(a => { counts[a.folderId] = (counts[a.folderId]||0)+1; if (a.tag) counts['t:'+a.tag] = (counts['t:'+a.tag]||0)+1; });
   $('chips').innerHTML = `<button class="chip ${filter==='all'?'on':''}" data-f="all">All ${S.athletes.length}</button>` +
+    `<button class="chip ${filter==='cov'?'on':''}" data-f="cov">📷 Covering ${S.athletes.filter(covered).length}</button>` +
     S.folders.map(f => `<button class="chip ${filter===f.id?'on':''}" data-f="${f.id}"><span class="dot" style="background:${esc(f.color)}"></span>${esc(f.name)} ${counts[f.id]||0}</button>`).join('') +
     tags.map(t => `<button class="chip t ${filter==='t:'+t?'on':''}" data-f="t:${esc(t)}">${esc(t)} ${counts['t:'+t]}</button>`).join('');
   $('chips').scrollLeft = chipScroll; // 30s re-render must not jump the chip row
 
-  const list = S.athletes.filter(a => filter === 'all' || a.folderId === filter || filter === 't:' + a.tag);
+  const list = S.athletes.filter(a => filter === 'all' || (filter === 'cov' ? covered(a) : a.folderId === filter || filter === 't:' + a.tag));
   if (!S.eventId) { $('cards').innerHTML = `<div class="empty">Tap the header to pick your tournament.</div>`; return; }
   if (!list.length) { $('cards').innerHTML = `<div class="empty">No athletes here yet.<br>Tap <b>＋</b> to add or paste a list.</div>`; return; }
 
