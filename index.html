@@ -152,8 +152,8 @@ async function pullView(){
     const r = await fetch(VIEW_URL, {cache:'no-store'}); if (!r.ok) return;
     const d = await r.json(), had = new Set(S.athletes.map(a => a.id)), moved = d.eventId !== S.eventId;
     if (moved) { S.cache = {}; S.lastRefresh = 0; competitors = []; }
-    Object.assign(S, {viewer:true, eventId:d.eventId, eventName:d.eventName, folders:[{id:'view', name:'', color:'#bbbbbb'}],
-      athletes:d.athletes.map(a => ({id:a.id, name:a.name, folderId:'view', tag:'', pkg:''}))});
+    Object.assign(S, {viewer:true, eventId:d.eventId, eventName:d.eventName, folders:d.folders || DEFAULT_FOLDERS,
+      athletes:d.athletes.map(a => ({id:a.id, name:a.name, folderId:a.folderId, tag:'', pkg:''}))});
     save(); render();
     if (moved || S.athletes.some(a => !had.has(a.id))) refreshAll();
   } catch(e){} // no signal: keep what we have
@@ -453,7 +453,7 @@ function render(){
   if (filter.startsWith('t:') && !tags.includes(filter.slice(2))) filter = 'all';
   const counts = {}; S.athletes.forEach(a => { counts[a.folderId] = (counts[a.folderId]||0)+1; if (a.tag) counts['t:'+a.tag] = (counts['t:'+a.tag]||0)+1; });
   $('chips').innerHTML = `<button class="chip ${filter==='all'?'on':''}" data-f="all"><span class="dot" style="background:var(--live)"></span>All ${S.athletes.length}</button>` +
-    (S.viewer ? [] : S.folders).map(f => `<button class="chip ${filter===f.id?'on':''}" data-f="${f.id}"><span class="dot" style="background:${esc(f.color)}"></span>${esc(f.name)} ${counts[f.id]||0}</button>`).join('') +
+    S.folders.map(f => `<button class="chip ${filter===f.id?'on':''}" data-f="${f.id}"><span class="dot" style="background:${esc(f.color)}"></span>${esc(f.name)} ${counts[f.id]||0}</button>`).join('') +
     `<button class="chip ${filter==='past'?'on':''}" data-f="past">Past matches ${S.athletes.flatMap(finished).length}</button>` +
     tags.map(t => `<button class="chip t ${filter==='t:'+t?'on':''}" data-f="t:${esc(t)}">${esc(t)} ${counts['t:'+t]}</button>`).join('');
   $('chips').scrollLeft = chipScroll; // 30s re-render must not jump the chip row
