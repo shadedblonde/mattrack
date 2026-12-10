@@ -54,9 +54,9 @@ export default {
     let res;
     const url = new URL(req.url);
     const board = () => env.BOARD.get(env.BOARD.idFromName(url.searchParams.get("b") === "test" ? "test" : "main")); // ?b=test: dev board, used on localhost
-    if (url.pathname === "/view" && req.method === "GET") { // public, no code: event, folders and names (never tags or packages)
+    if (url.pathname === "/view" && req.method === "GET") { // public, no code: the whole list incl. tags and packages (Logan chose this), read only
       const d = await (await board().fetch(req)).json();
-      res = Response.json({ eventId: d.eventId, eventName: d.eventName, folders: d.folders, athletes: d.athletes.map(({ id, name, folderId }) => ({ id, name, folderId })) });
+      res = Response.json({ eventId: d.eventId, eventName: d.eventName, folders: d.folders, athletes: d.athletes });
     } else if (url.pathname !== "/board") res = new Response("Not found", { status: 404 });
     else if (!(await keyOk(req.headers.get("X-Key"), env.SYNC_KEY))) res = Response.json({ error: "Wrong sync code." }, { status: 401 });
     else res = await board().fetch(req);

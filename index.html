@@ -153,7 +153,7 @@ async function pullView(){
     const d = await r.json(), had = new Set(S.athletes.map(a => a.id)), moved = d.eventId !== S.eventId;
     if (moved) { S.cache = {}; S.lastRefresh = 0; competitors = []; }
     Object.assign(S, {viewer:true, eventId:d.eventId, eventName:d.eventName, folders:d.folders || DEFAULT_FOLDERS,
-      athletes:d.athletes.map(a => ({id:a.id, name:a.name, folderId:a.folderId, tag:'', pkg:''}))});
+      athletes:d.athletes});
     save(); render();
     if (moved || S.athletes.some(a => !had.has(a.id))) refreshAll();
   } catch(e){} // no signal: keep what we have
