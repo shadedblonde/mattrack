@@ -30,6 +30,7 @@ header{position:sticky;top:0;z-index:5;background:rgba(244,243,241,.92);backdrop
 .event small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .event small::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--live);margin-right:6px;vertical-align:1px}
 .icon{width:44px;height:44px;padding:0;font-size:18px;flex:none}
+#find{margin-top:8px;padding:10px 16px;border-radius:999px}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;padding:7px 13px;font-size:14px;font-weight:600;display:flex;gap:6px;align-items:center}
@@ -105,6 +106,7 @@ main{padding:4px 14px;display:flex;flex-direction:column;gap:12px}
     <button class="icon" id="foldersBtn" title="Folders">⚙︎</button>
   </div>
   <div class="chips" id="chips"></div>
+  <input id="find" type="search" placeholder="Search name, team, academy, opponent, package" autocomplete="off" autocorrect="off" spellcheck="false">
 </header>
 <main id="cards"></main>
 <button class="fab" id="addBtn" aria-label="Add athletes">＋</button>
@@ -126,7 +128,7 @@ const DEFAULT_FOLDERS = [
 ];
 
 let S = load();
-let filter = 'all';
+let filter = 'all', query = '';
 let competitors = [];   // [{id,name}] for current event
 let busy = false;
 
@@ -419,8 +421,10 @@ function render(){
     tags.map(t => `<button class="chip t ${filter==='t:'+t?'on':''}" data-f="t:${esc(t)}">${esc(t)} ${counts['t:'+t]}</button>`).join('');
   $('chips').scrollLeft = chipScroll; // 30s re-render must not jump the chip row
 
-  const list = S.athletes.filter(a => filter === 'all' || a.folderId === filter || filter === 't:' + a.tag);
+  const hay = a => norm([a.name, a.tag, a.pkg, folderOf(a).name, ...(S.cache[a.id]?.matches || []).flatMap(m => [m.me?.club, m.op?.name, m.op?.club, m.cat])].filter(Boolean).join(' '));
+  const list = S.athletes.filter(a => (filter === 'all' || a.folderId === filter || filter === 't:' + a.tag) && (!query || query.split(' ').every(w => hay(a).includes(w))));
   if (!S.eventId) { $('cards').innerHTML = `<div class="empty">Tap the header to pick your tournament.</div>`; return; }
+  if (!list.length && query) { $('cards').innerHTML = `<div class="empty">No match for “${esc($('find').value)}”.</div>`; return; }
   if (!list.length) { $('cards').innerHTML = `<div class="empty">No athletes here yet.<br>Tap <b>＋</b> to add or paste a list.</div>`; return; }
 
   const prio = id => { const i = S.folders.findIndex(f => f.id === id); return i < 0 ? 99 : i; };
@@ -647,6 +651,7 @@ $('refreshBtn').onclick = () => { unlockAudio(); refreshAll(true); };
 $('addBtn').onclick = () => { unlockAudio(); openPlus(); };
 $('foldersBtn').onclick = openFolders;
 $('bellBtn').onclick = enableAlerts;
+$('find').oninput = () => { query = norm($('find').value); render(); };
 $('chips').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { filter = b.dataset.f; render(); } };
 $('cards').onclick = e => { const b = e.target.closest('[data-a]'); if (b) openAthlete(b.dataset.a); };
 document.addEventListener('click', unlockAudio, {once:true});
