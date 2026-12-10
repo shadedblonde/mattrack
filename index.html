@@ -374,6 +374,14 @@ function divisionHtml(m){
 const ourByName = n => S.athletes.find(a => norm(a.name) === norm(n || ''));
 const whoHtml = (name, p, cov) => `<div class="who"><b>${esc(name || 'TBD')}${cov ? '<span class="cov" title="On our list" aria-label="On our list"></span>' : ''}</b>${p && (p.club || p.seed) ? `<small>${[p.club, p.seed && 'Seed ' + p.seed].filter(Boolean).map(esc).join(' · ')}</small>` : ''}</div>`;
 
+// shortcut: day 1 = earliest fight date among our athletes; wrong only if none of ours fights on the event's first day
+function dayLabel(t){
+  const ts = Object.values(S.cache).flatMap(c => c.matches || []).map(m => m.t).filter(Boolean);
+  if (!t || !ts.length) return '';
+  const d0 = new Date(Math.min(...ts)).setHours(0,0,0,0), d = new Date(t).setHours(0,0,0,0);
+  return 'Day ' + (Math.round((d - d0) / 864e5) + 1);
+}
+
 function cardHtml(a, b){
   const f = folderOf(a), c = S.cache[a.id], ms = c?.matches || [], m = nextMatch(a), last = ms[ms.length-1];
   const top = `<div class="top"><span class="fname">${esc(f.name)}</span>${a.tag ? `<span class="tag">${esc(a.tag)}</span>` : ''}${a.pkg ? `<span class="pkg ${/not film|no film|out/i.test(a.pkg) ? 'warn' : ''}">${esc(a.pkg)}</span>` : ''}<button class="more" data-a="${a.id}">⋯</button></div>`;
@@ -381,7 +389,7 @@ function cardHtml(a, b){
   if (m) {
     const [day, time] = m.whenTxt.split(' at ');
     mid = `<div class="when"><span class="time">${esc(time || '')}</span><span class="cd">${m.t ? countdown(m.t) : m.status === 'assigned' ? 'ON DECK' : ''}</span>
-      <span class="where">${esc(day || '')}${m.round ? ' · ' + esc(m.round) : ''} · Mat <b>${esc(m.mat)}</b>${m.fight ? ' · Fight <b>' + esc(m.fight) + '</b>' : ''}</span></div>${m.cat ? divisionHtml(m) : ''}`;
+      <span class="where">${dayLabel(m.t) || esc(day || '')}${m.round ? ' · ' + esc(m.round) : ''} · Mat <b>${esc(m.mat)}</b>${m.fight ? ' · Fight <b>' + esc(m.fight) + '</b>' : ''}</span></div>${m.cat ? divisionHtml(m) : ''}`;
     box = whoHtml(a.name, m.me, true) + `<div class="vs">VS</div>` + whoHtml(m.op?.name, m.op, !!ourByName(m.op?.name));
   } else {
     box = whoHtml(a.name, last?.me, true);
