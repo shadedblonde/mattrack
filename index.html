@@ -51,7 +51,9 @@ main{padding:4px 14px;display:flex;flex-direction:column;gap:12px}
 .tag{font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;border:1.5px solid currentColor;border-radius:999px;padding:2px 8px;flex:none}
 .pkg{font-size:12px;font-weight:700;background:#111;color:#fff;border-radius:999px;padding:3px 9px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pkg.warn{background:var(--live)}
-.more{background:none;border:0;padding:0 2px 0 10px;font-size:22px;margin-left:auto;color:var(--dim);flex:none}
+.more{background:none;border:0;padding:0 2px 0 10px;font-size:22px;color:var(--dim);flex:none}
+.corner{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none}
+.brk{display:flex;padding:4px;color:var(--dim)}
 .when{display:flex;align-items:baseline;gap:10px;margin-top:8px;flex-wrap:wrap}
 .time{font-size:28px;font-weight:800;letter-spacing:-.5px}
 .cd{font-size:15px;font-weight:700;color:var(--live)}
@@ -407,20 +409,23 @@ function dayLabel(t){
   return 'Day ' + (Math.round((d - d0) / 864e5) + 1);
 }
 
+// ⋯ then the chain link to this athlete's bracket, far right
+const cornerHtml = (a, href) => `<span class="corner"><button class="more" data-a="${a.id}">⋯</button>${href ? `<a class="brk" href="${esc(href)}" target="_blank" rel="noopener" title="Open bracket" aria-label="Open bracket"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></a>` : ''}</span>`;
+
 const finished = a => (S.cache[a.id]?.matches || []).filter(m => m.status === 'finished').map(m => ({a, m}));
 function pastHtml({a, m}){
   const res = m.result === 'W' ? 'Won' : m.result === 'L' ? 'Lost' : 'Done';
   const [day, time] = m.whenTxt.split(' at ');
   const dq = [m.op?.dq, m.me?.dq].filter(Boolean).map(esc).join(', ');
   return `<div class="card sm past ${m.result.toLowerCase()}" style="--c:${esc(folderOf(a).color)}">
-    <div class="top"><span class="badge ${m.result.toLowerCase() || 'g'}">${res}</span>${a.tag ? `<span class="tag">${esc(a.tag)}</span>` : ''}${a.pkg ? `<span class="pkg">${esc(a.pkg)}</span>` : ''}<button class="more" data-a="${a.id}">⋯</button></div>
+    <div class="top"><span class="badge ${m.result.toLowerCase() || 'g'}">${res}</span>${a.tag ? `<span class="tag">${esc(a.tag)}</span>` : ''}${a.pkg ? `<span class="pkg">${esc(a.pkg)}</span>` : ''}${cornerHtml(a, m.catHref)}</div>
     <div class="when"><span class="time">${esc(time || '')}</span><span class="where">${dayLabel(m.t) || esc(day || '')}${m.round ? ' · ' + esc(m.round) : ''} · Mat <b>${esc(m.mat)}</b></span></div>
     <div class="who"><b>${esc(a.name)}</b><small>vs ${esc(m.op?.name || 'TBD')}${dq ? ' (' + dq + ')' : ''}</small></div>${m.cat ? divisionHtml(m) : ''}</div>`;
 }
 
 function cardHtml(a, b){
   const f = folderOf(a), c = S.cache[a.id], ms = c?.matches || [], m = nextMatch(a), last = ms[ms.length-1];
-  const top = `<div class="top"><span class="fname">${esc(f.name)}</span>${a.tag ? `<span class="tag">${esc(a.tag)}</span>` : ''}${a.pkg ? `<span class="pkg ${/not film|no film|out/i.test(a.pkg) ? 'warn' : ''}">${esc(a.pkg)}</span>` : ''}<button class="more" data-a="${a.id}">⋯</button></div>`;
+  const top = `<div class="top"><span class="fname">${esc(f.name)}</span>${a.tag ? `<span class="tag">${esc(a.tag)}</span>` : ''}${a.pkg ? `<span class="pkg ${/not film|no film|out/i.test(a.pkg) ? 'warn' : ''}">${esc(a.pkg)}</span>` : ''}${cornerHtml(a, (m || last)?.catHref)}</div>`;
   let mid = '', box;
   if (m) {
     const [day, time] = m.whenTxt.split(' at ');
