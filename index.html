@@ -199,7 +199,7 @@ function adopt(doc, later){
   const s = applyOps(JSON.parse(JSON.stringify(doc)), later);
   S.athletes = s.athletes; if (s.folders) S.folders = s.folders;
   if (s.eventId && s.eventId !== evBefore) Object.assign(S, {eventId:s.eventId, eventName:s.eventName, cache:{}, lastRefresh:0});
-  if (filter !== 'all' && filter !== 'cov' && !filter.startsWith('t:') && !S.folders.some(f => f.id === filter)) filter = 'all';
+  if (filter !== 'all' && !filter.startsWith('t:') && !S.folders.some(f => f.id === filter)) filter = 'all';
   localStorage.setItem(KEY, JSON.stringify(S));
   if (later.length) scheduleSync();
   render();
@@ -371,8 +371,6 @@ function divisionHtml(m){
   const bar = belt ? `<span class="belt" style="--b:${BELTS[belt]};--t:${belt === 'black' ? '#d0021b' : '#111'}"></span>` : '';
   return `<div class="div">${bar}${m.catHref ? `<a href="${esc(m.catHref)}" target="_blank" rel="noopener">${txt}</a>` : txt}</div>`;
 }
-// covering = booked (has a package) and not marked out / do not film
-const covered = a => !!a?.pkg && !/\bout\b|not film/i.test(a.pkg);
 const ourByName = n => S.athletes.find(a => norm(a.name) === norm(n || ''));
 const whoHtml = (name, p, cov) => `<div class="who"><b>${esc(name || 'TBD')}${cov ? '<span class="cov" title="On our list" aria-label="On our list"></span>' : ''}</b>${p && (p.club || p.seed) ? `<small>${[p.club, p.seed && 'Seed ' + p.seed].filter(Boolean).map(esc).join(' · ')}</small>` : ''}</div>`;
 
@@ -408,13 +406,12 @@ function render(){
   const tags = allTags(), chipScroll = $('chips').scrollLeft;
   if (filter.startsWith('t:') && !tags.includes(filter.slice(2))) filter = 'all';
   const counts = {}; S.athletes.forEach(a => { counts[a.folderId] = (counts[a.folderId]||0)+1; if (a.tag) counts['t:'+a.tag] = (counts['t:'+a.tag]||0)+1; });
-  $('chips').innerHTML = `<button class="chip ${filter==='all'?'on':''}" data-f="all">All ${S.athletes.length}</button>` +
-    `<button class="chip ${filter==='cov'?'on':''}" data-f="cov"><span class="dot" style="background:var(--live)"></span>Covering ${S.athletes.filter(covered).length}</button>` +
+  $('chips').innerHTML = `<button class="chip ${filter==='all'?'on':''}" data-f="all"><span class="dot" style="background:var(--live)"></span>All ${S.athletes.length}</button>` +
     S.folders.map(f => `<button class="chip ${filter===f.id?'on':''}" data-f="${f.id}"><span class="dot" style="background:${esc(f.color)}"></span>${esc(f.name)} ${counts[f.id]||0}</button>`).join('') +
     tags.map(t => `<button class="chip t ${filter==='t:'+t?'on':''}" data-f="t:${esc(t)}">${esc(t)} ${counts['t:'+t]}</button>`).join('');
   $('chips').scrollLeft = chipScroll; // 30s re-render must not jump the chip row
 
-  const list = S.athletes.filter(a => filter === 'all' || (filter === 'cov' ? covered(a) : a.folderId === filter || filter === 't:' + a.tag));
+  const list = S.athletes.filter(a => filter === 'all' || a.folderId === filter || filter === 't:' + a.tag);
   if (!S.eventId) { $('cards').innerHTML = `<div class="empty">Tap the header to pick your tournament.</div>`; return; }
   if (!list.length) { $('cards').innerHTML = `<div class="empty">No athletes here yet.<br>Tap <b>＋</b> to add or paste a list.</div>`; return; }
 
