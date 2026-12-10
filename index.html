@@ -448,7 +448,8 @@ function cardHtml(a, b){
 }
 
 function render(){
-  document.body.classList.toggle('viewer', !!S.viewer);
+  document.body.classList.toggle('viewer', !!S.viewer || !!ONLY_TAG); // the team link never edits, even on Logan's or Nolan's phone
+  const pool = ONLY_TAG ? S.athletes.filter(a => String(a.tag || '').toUpperCase() === ONLY_TAG) : S.athletes;
   $('eventName').textContent = S.eventName || 'Pick an event';
   const loaded = S.athletes.map(a => S.cache[a.id]?.at).filter(Boolean); // oldest good load, not the last attempt
   $('status').textContent = S.eventId
@@ -456,17 +457,17 @@ function render(){
     : 'Tap to choose tournament';
   $('bellBtn').style.opacity = ('Notification' in window && Notification.permission === 'granted') ? 1 : .45;
 
-  const tags = allTags(), chipScroll = $('chips').scrollLeft;
+  const tags = ONLY_TAG ? [ONLY_TAG] : allTags(), chipScroll = $('chips').scrollLeft;
   if (filter.startsWith('t:') && !tags.includes(filter.slice(2))) filter = 'all';
-  const counts = {}; S.athletes.forEach(a => { counts[a.folderId] = (counts[a.folderId]||0)+1; if (a.tag) counts['t:'+a.tag] = (counts['t:'+a.tag]||0)+1; });
-  $('chips').innerHTML = `<button class="chip ${filter==='all'?'on':''}" data-f="all"><span class="dot" style="background:var(--live)"></span>All ${S.athletes.length}</button>` +
+  const counts = {}; pool.forEach(a => { counts[a.folderId] = (counts[a.folderId]||0)+1; if (a.tag) counts['t:'+a.tag] = (counts['t:'+a.tag]||0)+1; });
+  $('chips').innerHTML = `<button class="chip ${filter==='all'?'on':''}" data-f="all"><span class="dot" style="background:var(--live)"></span>All ${pool.length}</button>` +
     S.folders.map(f => `<button class="chip ${filter===f.id?'on':''}" data-f="${f.id}"><span class="dot" style="background:${esc(f.color)}"></span>${esc(f.name)} ${counts[f.id]||0}</button>`).join('') +
-    `<button class="chip ${filter==='past'?'on':''}" data-f="past">Past matches ${S.athletes.flatMap(finished).length}</button>` +
+    `<button class="chip ${filter==='past'?'on':''}" data-f="past">Past matches ${pool.flatMap(finished).length}</button>` +
     tags.map(t => `<button class="chip t ${filter==='t:'+t?'on':''}" data-f="t:${esc(t)}">${esc(t)} ${counts['t:'+t]}</button>`).join('');
   $('chips').scrollLeft = chipScroll; // 30s re-render must not jump the chip row
 
   const hay = a => norm([a.name, a.tag, a.pkg, folderOf(a).name, ...(S.cache[a.id]?.matches || []).flatMap(m => [m.me?.club, m.op?.name, m.op?.club, m.cat])].filter(Boolean).join(' '));
-  const list = S.athletes.filter(a => (filter === 'all' || filter === 'past' || a.folderId === filter || filter === 't:' + a.tag) && (!query || query.split(' ').every(w => hay(a).includes(w))));
+  const list = pool.filter(a => (filter === 'all' || filter === 'past' || a.folderId === filter || filter === 't:' + a.tag) && (!query || query.split(' ').every(w => hay(a).includes(w))));
   if (!S.eventId) { $('cards').innerHTML = `<div class="empty">Tap the header to pick your tournament.</div>`; return; }
   if (!list.length && query) { $('cards').innerHTML = `<div class="empty">No match for “${esc($('find').value)}”.</div>`; return; }
   if (!list.length) { $('cards').innerHTML = `<div class="empty">No athletes here yet.<br>Tap <b>＋</b> to add or paste a list.</div>`; return; }
