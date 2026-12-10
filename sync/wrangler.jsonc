@@ -1,0 +1,9 @@
+// MatTrack shared list (Logan + Nolan). Deploy: cd sync && npx wrangler@4 deploy
+// Secret: npx wrangler@4 secret put SYNC_KEY  (the sync code typed into the app's gear sheet)
+{
+  "name": "mattrack-sync",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-13",
+  "durable_objects": { "bindings": [{ "name": "BOARD", "class_name": "Board" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Board"] }]
+}

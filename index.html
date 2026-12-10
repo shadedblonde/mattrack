@@ -121,7 +121,78 @@ function load(){
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.folders) return s; } catch(e){}
   return {eventId:null, eventName:'', folders:DEFAULT_FOLDERS, athletes:[], cache:{}, notified:{}, lastRefresh:0};
 }
-function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
+function save(){ localStorage.setItem(KEY, JSON.stringify(S)); scheduleSync(); }
+
+// ---------- shared list (Logan + Nolan) ----------
+// Every change becomes a small op (put/del athlete, folders, event) sent to one shared board; the phone polls
+// it every 15 s. Edits made offline wait in the diff against `base` and go out on the next sync.
+const SYNC_URL = 'https://mattrack-sync.logan-506.workers.dev/board' + (location.hostname === 'localhost' ? '?b=test' : ''); // localhost uses a test board
+const syncKey = () => localStorage.getItem('mattrack:sync') || '';
+let base = JSON.parse(localStorage.getItem('mattrack:base') || 'null');   // last board seen from the server
+let syncTimer, syncing = false, syncAgain = false, syncErr = '', lastSync = 0;
+const shared = () => JSON.parse(JSON.stringify({eventId:S.eventId, eventName:S.eventName, folders:S.folders, athletes:S.athletes}));
+const aKey = a => [a.name, a.folderId, a.tag || ''].join('|');
+const fKey = fs => JSON.stringify((fs || []).map(f => [f.id, f.name, String(f.color).toLowerCase()]));
+function diffOps(from, to){
+  const ops = [], old = new Map(from.athletes.map(a => [a.id, aKey(a)])), now = new Set(to.athletes.map(a => a.id));
+  for (const a of to.athletes) if (old.get(a.id) !== aKey(a)) ops.push({t:'put', a});
+  for (const id of old.keys()) if (!now.has(id)) ops.push({t:'del', id});
+  if (from.folders && fKey(from.folders) !== fKey(to.folders)) ops.push({t:'folders', folders:to.folders});
+  if ((from.eventId || null) !== (to.eventId || null)) ops.push({t:'event', eventId:to.eventId, eventName:to.eventName});
+  return ops;
+}
+function applyOps(d, ops){
+  for (const o of ops) {
+    if (o.t === 'put') { const i = d.athletes.findIndex(x => x.id === o.a.id); if (i < 0) d.athletes.push(o.a); else d.athletes[i] = o.a; }
+    else if (o.t === 'del') d.athletes = d.athletes.filter(x => x.id !== o.id);
+    else if (o.t === 'folders') d.folders = o.folders;
+    else if (o.t === 'event') Object.assign(d, {eventId:o.eventId, eventName:o.eventName});
+  }
+  return d;
+}
+async function postBoard(key, ops){
+  const r = await fetch(SYNC_URL, {method:'POST', headers:{'Content-Type':'application/json', 'X-Key':key}, body:JSON.stringify({ops})});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'HTTP ' + r.status);
+  return d;
+}
+function scheduleSync(){ clearTimeout(syncTimer); syncTimer = setTimeout(sync, 700); }
+async function sync(){
+  const key = syncKey(); if (!key) return;
+  if (syncing) { syncAgain = true; return; }
+  syncing = true;
+  try {
+    const sent = shared(); let doc;
+    if (!base) { // first join: keep the board's folders and event, add any of my athletes it lacks
+      const b = await postBoard(key, []), have = new Set(b.athletes.map(a => a.id));
+      const ops = sent.athletes.filter(a => !have.has(a.id)).map(a => ({t:'put', a}));
+      if (!b.folders) ops.push({t:'folders', folders:sent.folders});
+      if (!b.eventId && sent.eventId) ops.push({t:'event', eventId:sent.eventId, eventName:sent.eventName});
+      doc = ops.length ? await postBoard(key, ops) : b;
+      base = {rev:-1, athletes:[], folders:null};
+    } else doc = await postBoard(key, diffOps(base, sent));
+    adopt(doc, diffOps(sent, shared())); // keep edits made while the request was out
+    syncErr = ''; lastSync = Date.now();
+  } catch(e){
+    const msg = e instanceof TypeError ? '' : e.message; // no signal: stay quiet, retry next poll
+    if (msg && msg !== syncErr) toast('Sync: ' + msg);
+    syncErr = msg;
+  } finally { syncing = false; if (syncAgain) { syncAgain = false; scheduleSync(); } }
+}
+function adopt(doc, later){
+  if (doc.rev === base.rev && !later.length) return;
+  const had = new Set(S.athletes.map(a => a.id)), evBefore = S.eventId;
+  base = doc; localStorage.setItem('mattrack:base', JSON.stringify(doc));
+  const s = applyOps(JSON.parse(JSON.stringify(doc)), later);
+  S.athletes = s.athletes; if (s.folders) S.folders = s.folders;
+  if (s.eventId && s.eventId !== evBefore) Object.assign(S, {eventId:s.eventId, eventName:s.eventName, cache:{}, lastRefresh:0});
+  if (filter !== 'all' && !filter.startsWith('t:') && !S.folders.some(f => f.id === filter)) filter = 'all';
+  localStorage.setItem(KEY, JSON.stringify(S));
+  if (later.length) scheduleSync();
+  render();
+  if (S.eventId !== evBefore) { competitors = []; loadCompetitors(true).catch(()=>{}); refreshAll(); }
+  else S.athletes.filter(a => !had.has(a.id)).forEach(a => refreshOne(a.id));
+}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
@@ -454,6 +525,8 @@ function openFolders(){
     <div style="height:8px"></div><button id="fAdd" style="width:100%">＋ New folder</button>
     <div style="height:16px"></div><div class="meta">Backup</div><div class="row" style="margin-top:6px">
     <button id="exp" style="flex:1">Export</button><button id="imp" style="flex:1">Import</button></div>
+    <div style="height:16px"></div><div class="meta">Shared list with Nolan: same sync code on both phones. ${syncKey() ? (syncErr ? 'Error: ' + esc(syncErr) : lastSync ? 'Synced ' + new Date(lastSync).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) : 'Connecting…') : 'Off.'}</div>
+    <div class="row" style="margin-top:6px"><input id="syncCode" type="text" value="${esc(syncKey())}" placeholder="Sync code" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" style="flex:1"><button id="syncSave">Save</button></div>
     <div style="height:8px"></div><button class="primary" id="fDone" style="width:100%">Done</button>`);
   $('panel').querySelectorAll('.frow').forEach(r => {
     const i = +r.dataset.i;
@@ -470,6 +543,10 @@ function openFolders(){
   });
   $('fAdd').onclick = () => { S.folders.push({id:'f'+Date.now(), name:'New folder', color:'#30d158'}); save(); render(); openFolders(); };
   $('fDone').onclick = closeSheet;
+  $('syncSave').onclick = () => {
+    localStorage.setItem('mattrack:sync', $('syncCode').value.trim()); base = null; localStorage.removeItem('mattrack:base'); syncErr = '';
+    toast(syncKey() ? 'Sync on. Pulling the shared list…' : 'Sync off.'); sync().then(() => { if ($('syncCode')) openFolders(); });
+  };
   $('exp').onclick = async () => {
     const data = JSON.stringify({folders:S.folders, athletes:S.athletes, eventId:S.eventId, eventName:S.eventName});
     try { await navigator.clipboard.writeText(data); toast('Copied backup to clipboard. Paste it in Notes.'); } catch(e){ prompt('Copy this backup:', data); }
@@ -515,8 +592,9 @@ function openAthlete(id){
     <div style="height:12px"></div><div class="meta">Group tag</div><div style="height:6px"></div>${tagField('aTag', a.tag || '')}
     <div style="height:12px"></div><a href="${SITE}/tournaments/${S.eventId}/tournament_days/by_competitor?competitor_id=${a.id}" target="_blank" rel="noopener">Open on bjjcompsystem.com ↗</a>
     <div style="height:12px"></div><button id="rm" style="width:100%;color:var(--loss)">Remove athlete</button>`);
-  $('panel').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { a.folderId = b.dataset.f; save(); render(); closeSheet(); });
-  $('aTag').onchange = () => { a.tag = readTag('aTag'); save(); render(); };
+  const cur = () => S.athletes.find(x => x.id === id) || {}; // a sync may have replaced the object
+  $('panel').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { cur().folderId = b.dataset.f; save(); render(); closeSheet(); });
+  $('aTag').onchange = () => { cur().tag = readTag('aTag'); save(); render(); };
   $('rm').onclick = () => { S.athletes = S.athletes.filter(x => x.id !== id); delete S.cache[id]; save(); render(); closeSheet(); };
 }
 
@@ -546,6 +624,10 @@ document.addEventListener('click', unlockAudio, {once:true});
 setInterval(() => { if (!document.hidden && Date.now() - S.lastRefresh >= REFRESH_MS - 1000) refreshAll(); }, 15000);
 setInterval(() => { render(); checkAlerts(); }, 30000); // re-render so countdowns and sections move
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - S.lastRefresh >= REFRESH_MS) refreshAll(); });
+
+setInterval(() => { if (!document.hidden) sync(); }, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+sync();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();
