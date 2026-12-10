@@ -8,7 +8,7 @@ const ORIGINS = ["https://shadedblonde.github.io", "http://localhost:8765"];
 const WRITE_CAP = 5000, MAX_ATHLETES = 3000, MAX_OPS = 500;
 
 const str = (v, n) => String(v ?? "").slice(0, n);
-const cleanAthlete = a => a && a.id ? { id: str(a.id, 20), name: str(a.name, 120), folderId: str(a.folderId, 40), tag: str(a.tag, 16) } : null;
+const cleanAthlete = a => a && a.id ? { id: str(a.id, 20), name: str(a.name, 120), folderId: str(a.folderId, 40), tag: str(a.tag, 16), pkg: str(a.pkg, 40) } : null;
 const cleanFolders = fs => Array.isArray(fs) && fs.length ? fs.slice(0, 30).map(f => ({ id: str(f.id, 40), name: str(f.name, 40), color: /^#[0-9a-f]{6}$/i.test(f.color) ? f.color : "#666666" })) : null;
 
 export class Board extends DurableObject {
