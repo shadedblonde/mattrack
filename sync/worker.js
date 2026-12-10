@@ -13,9 +13,12 @@ const cleanFolders = fs => Array.isArray(fs) && fs.length ? fs.slice(0, 30).map(
 
 export class Board extends DurableObject {
   async fetch(req) {
+    // Read the body before the saved list: awaiting it in between lets a second request work from a stale copy.
+    const body = req.method === "POST" ? await req.json().catch(() => null) : null;
     const doc = (await this.ctx.storage.get("doc")) || { rev: 0, eventId: null, eventName: "", folders: null, athletes: [] };
     if (req.method !== "POST") return Response.json(doc);
-    const ops = ((await req.json().catch(() => ({}))).ops || []).slice(0, MAX_OPS);
+    const ops = body?.ops || [];
+    if (ops.length > MAX_OPS) return Response.json({ error: `Too many changes at once (max ${MAX_OPS}).` }, { status: 413 });
     if (!ops.length) return Response.json(doc);
     const day = new Date().toISOString().slice(0, 10);
     const use = (await this.ctx.storage.get("use")) || { day, writes: 0 };

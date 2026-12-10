@@ -93,7 +93,7 @@ main{padding:4px 14px;display:flex;flex-direction:column;gap:12px}
 .frow button{padding:8px 12px}
 .pick{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}
 .pick input{width:22px;height:22px;padding:0;flex:none;accent-color:#111}
-#toast{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:30;background:#111;color:#fff;font-weight:700;border-radius:16px;padding:14px;display:none}
+#toast{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:30;background:#111;color:#fff;font-weight:700;border-radius:16px;padding:14px;display:none;white-space:pre-line;max-height:60vh;overflow:auto}
 .spin{display:inline-block;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 </style>
 </head>
@@ -216,7 +216,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const allTags = () => [...new Set(S.athletes.map(a => a.tag).filter(Boolean))].sort();
 
 async function getDoc(path){
-  const r = await fetch(SITE + path, {cache:'no-store'});
+  const r = await fetch(SITE + path, {cache:'no-store', signal:AbortSignal.timeout(10000)});
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return new DOMParser().parseFromString(await r.text(), 'text/html');
 }
@@ -288,16 +288,19 @@ function parseMatches(doc, athleteId){
   });
 }
 
-async function refreshAll(manual){
+async function loadMatches(id){
+  const matches = parseMatches(await getDoc(`/tournaments/${S.eventId}/tournament_days/by_competitor?competitor_id=${id}`), id);
+  if (!matches.length && S.cache[id]?.matches.length) throw new Error('no fight list'); // keep what we have
+  S.cache[id] = {matches, at: Date.now()};
+}
+
+async function refreshAll(){
   if (busy || !S.eventId) return;
   busy = true; $('refreshBtn').innerHTML = '<span class="spin">↻</span>';
   let fails = 0;
   try {
     for (const a of S.athletes) {
-      try {
-        const d = await getDoc(`/tournaments/${S.eventId}/tournament_days/by_competitor?competitor_id=${a.id}`);
-        S.cache[a.id] = {matches: parseMatches(d, a.id), at: Date.now()};
-      } catch(e){ fails++; }
+      try { await loadMatches(a.id); } catch(e){ fails++; }
       await sleep(350); // stay gentle on the site
     }
     S.lastRefresh = Date.now(); save();
@@ -321,11 +324,11 @@ function beep(){
 let toastTimer;
 function toast(msg){ const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display='none', 6000); }
 
-async function notify(title, body){
-  toast(title + ' — ' + body); beep();
+async function notify(due){
+  toast(due.map(d => d.title + ' — ' + d.body).join('\n')); beep();
   if (navigator.vibrate) navigator.vibrate([200,100,200]);
   if ('Notification' in window && Notification.permission === 'granted') {
-    try { const reg = await navigator.serviceWorker?.getRegistration(); reg ? reg.showNotification(title, {body, tag:title+body}) : new Notification(title, {body}); } catch(e){}
+    for (const {title, body} of due) try { const reg = await navigator.serviceWorker?.getRegistration(); reg ? reg.showNotification(title, {body, tag:title+body}) : new Notification(title, {body}); } catch(e){}
   }
 }
 
@@ -337,14 +340,16 @@ function nextMatch(a){
 function isSoon(m){ return !!m && (m.t ? m.t - Date.now() < SOON_MIN*60e3 && m.t - Date.now() > -30*60e3 : m.status === 'assigned'); }
 
 function checkAlerts(){
+  const due = [];
   for (const a of S.athletes) {
     const m = nextMatch(a);
     if (!isSoon(m)) continue;
     const k = `${S.eventId}:${a.id}:${m.mat}:${m.fight}:${m.whenTxt}`;
     if (S.notified[k]) continue;
-    S.notified[k] = 1; save();
-    notify(`${a.name} up soon`, `Mat ${m.mat} · ${m.whenTxt.split(' at ').pop()}${m.op ? ' vs ' + m.op.name : ''}`);
+    S.notified[k] = 1;
+    due.push({title:`${a.name} up soon`, body:`Mat ${m.mat} · ${m.whenTxt.split(' at ').pop()}${m.op ? ' vs ' + m.op.name : ''}`});
   }
+  if (due.length) { save(); notify(due); }
 }
 
 // ---------- render ----------
@@ -408,8 +413,9 @@ function cardHtml(a, b){
 
 function render(){
   $('eventName').textContent = S.eventName || 'Pick an event';
+  const loaded = S.athletes.map(a => S.cache[a.id]?.at).filter(Boolean); // oldest good load, not the last attempt
   $('status').textContent = S.eventId
-    ? (S.lastRefresh ? `Updated ${new Date(S.lastRefresh).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})} · auto 2 min` : 'Not refreshed yet')
+    ? (loaded.length ? `Updated ${new Date(Math.min(...loaded)).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})} · auto 2 min` : 'Not refreshed yet')
     : 'Tap to choose tournament';
   $('bellBtn').style.opacity = ('Notification' in window && Notification.permission === 'granted') ? 1 : .45;
 
@@ -452,10 +458,10 @@ async function pickEvent(){
     const evs = await loadEvents();
     openSheet(`<h3>Choose tournament</h3><div class="list">${evs.map(e => `<button data-ev="${e.id}">${esc(e.name)}</button>`).join('')}</div>`);
     $('panel').querySelectorAll('[data-ev]').forEach(b => b.onclick = async () => {
-      if (S.eventId !== b.dataset.ev) { S.cache = {}; S.lastRefresh = 0; }
+      if (S.eventId !== b.dataset.ev) { S.cache = {}; S.lastRefresh = 0; competitors = []; }
       S.eventId = b.dataset.ev; S.eventName = b.textContent; save(); closeSheet(); render();
       try { await loadCompetitors(true); } catch(e){ toast('Could not load athlete list: ' + e.message); }
-      refreshAll(true);
+      refreshAll();
     });
   } catch(e){ openSheet(`<h3>Choose tournament</h3><div class="meta">Couldn't reach bjjcompsystem.com (${esc(e.message)}). Check signal and try again.</div>`); }
 }
@@ -514,8 +520,7 @@ async function openAdd(){
 }
 
 async function refreshOne(id){
-  try { const d = await getDoc(`/tournaments/${S.eventId}/tournament_days/by_competitor?competitor_id=${id}`);
-    S.cache[id] = {matches: parseMatches(d, id), at: Date.now()}; save(); render(); checkAlerts(); } catch(e){}
+  try { await loadMatches(id); save(); render(); checkAlerts(); } catch(e){}
 }
 
 async function openPaste(){
@@ -575,7 +580,9 @@ function openFolders(){
   $('fAdd').onclick = () => { S.folders.push({id:'f'+Date.now(), name:'New folder', color:'#30d158'}); save(); render(); openFolders(); };
   $('fDone').onclick = closeSheet;
   $('syncSave').onclick = () => {
-    localStorage.setItem('mattrack:sync', $('syncCode').value.trim()); base = null; localStorage.removeItem('mattrack:base'); syncErr = '';
+    const code = $('syncCode').value.trim();
+    if (code !== syncKey()) { localStorage.setItem('mattrack:sync', code); base = null; localStorage.removeItem('mattrack:base'); } // same code: keep unsent changes
+    syncErr = '';
     toast(syncKey() ? 'Sync on. Pulling the shared list…' : 'Sync off.'); sync().then(() => { if ($('syncCode')) openFolders(); });
   };
   $('exp').onclick = async () => {
@@ -585,6 +592,7 @@ function openFolders(){
   $('imp').onclick = () => {
     const txt = prompt('Paste backup text:'); if (!txt) return;
     try { const d = JSON.parse(txt); if (!Array.isArray(d.folders) || !Array.isArray(d.athletes)) throw 0;
+      if (!confirm(`Replace the list with this backup (${d.athletes.length} athletes)?${syncKey() ? ' This also changes the shared list on the other phone.' : ''}`)) return;
       Object.assign(S, {folders:d.folders, athletes:d.athletes}); if (d.eventId) Object.assign(S, {eventId:d.eventId, eventName:d.eventName});
       save(); render(); closeSheet(); refreshAll(); toast('Backup restored.'); } catch(e){ toast('That backup text is not valid.'); }
   };
@@ -647,7 +655,7 @@ async function enableAlerts(){
 
 // ---------- wiring ----------
 $('eventBtn').onclick = pickEvent;
-$('refreshBtn').onclick = () => { unlockAudio(); refreshAll(true); };
+$('refreshBtn').onclick = () => { unlockAudio(); refreshAll(); };
 $('addBtn').onclick = () => { unlockAudio(); openPlus(); };
 $('foldersBtn').onclick = openFolders;
 $('bellBtn').onclick = enableAlerts;
