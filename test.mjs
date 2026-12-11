@@ -43,3 +43,18 @@ parsed = ['new'];
 await loadMatches('7');
 assert.deepEqual(S.cache[7].matches, ['new']);
 console.log('ok');
+
+// single elimination: a loss ends that division; out only when every division has a loss
+{
+  const S = { cache: {} };
+  const { nextMatch, isOut } = new Function('S', cut('function nextMatch', 'function checkAlerts') + 'return {nextMatch, isOut};')(S);
+  const f = (cat, status, result = '', t = 1) => ({ cat, status, result, t });
+  S.cache.x = { matches: [f('W', 'finished', 'L'), f('W', 'assigned', '', 2)] };
+  assert.equal(nextMatch({ id: 'x' }), null, 'no next match after a loss in that division');
+  assert.equal(isOut({ id: 'x' }), true);
+  S.cache.y = { matches: [f('W', 'finished', 'L'), f('ABS', 'assigned', '', 3)] };
+  assert.equal(nextMatch({ id: 'y' }).cat, 'ABS', 'other division still shows');
+  assert.equal(isOut({ id: 'y' }), false, 'stays until out of every division');
+  S.cache.z = { matches: [f('W', 'finished', 'W')] };
+  assert.equal(isOut({ id: 'z' }), false, 'a winner is not out');
+}

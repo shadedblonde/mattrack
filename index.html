@@ -83,6 +83,8 @@ main{padding:4px 14px;display:flex;flex-direction:column;gap:12px}
 .card.sm .who b{font-size:16px}
 .card.sm .who small{font-size:13px}
 .card.done{opacity:.55;filter:grayscale(.6)}
+.card.s2{zoom:.85}
+.card.s3{zoom:.7}
 .empty{color:var(--dim);text-align:center;padding:40px 20px}
 .fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:64px;height:64px;border-radius:50%;background:#111;color:#fff;border:0;font-size:36px;font-weight:500;line-height:1;padding:0;box-shadow:0 8px 24px #0004;z-index:5}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:20;display:none;align-items:flex-end}
@@ -285,7 +287,7 @@ function parseMatches(doc, athleteId){
   const ul = doc.querySelector('.tournament-day__matches'); // page renders mobile+desktop copies; first is enough
   if (!ul) return [];
   return [...ul.querySelectorAll('li[class^="match--"]')].map(li => {
-    const status = li.className.replace('match--','');            // created | assigned | finished
+    const status = (li.className.match(/match--(\w+)/) || [])[1] || '';  // created | assigned | finished
     const whenTxt = li.querySelector('.search-match-header__when')?.textContent.trim() || '';
     const whereTxt = li.querySelector('.search-match-header__where')?.textContent.replace(/\s+/g,' ').trim() || '';
     const w = whereTxt.match(/Mat\s*(\d+):?\s*(?:Fight\s*(\d+))?\s*-?\s*(.*)$/i) || [];
@@ -347,7 +349,7 @@ let toastTimer;
 function toast(msg){ const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display='none', 6000); }
 
 async function notify(due){
-  toast(due.map(d => d.title + ' — ' + d.body).join('\n')); beep();
+  beep();
   if (navigator.vibrate) navigator.vibrate([200,100,200]);
   if ('Notification' in window && Notification.permission === 'granted') {
     for (const {title, body} of due) try { const reg = await navigator.serviceWorker?.getRegistration(); reg ? reg.showNotification(title, {body, tag:title+body}) : new Notification(title, {body}); } catch(e){}
@@ -355,8 +357,13 @@ async function notify(due){
 }
 
 function nextMatch(a){
+  const ms = S.cache[a.id]?.matches || [], lost = new Set(ms.filter(m => m.result === 'L').map(m => m.cat));
+  return ms.filter(m => m.status !== 'finished' && !lost.has(m.cat)).sort((x,y) => (x.t||9e15) - (y.t||9e15))[0] || null;
+}
+// single elimination: out once every division they entered has a loss
+function isOut(a){
   const ms = S.cache[a.id]?.matches || [];
-  return ms.filter(m => m.status !== 'finished').sort((x,y) => (x.t||9e15) - (y.t||9e15))[0] || null;
+  return ms.length > 0 && [...new Set(ms.map(m => m.cat))].every(c => ms.some(m => m.cat === c && m.result === 'L'));
 }
 // the site marks every scheduled fight 'assigned', so time decides; 'assigned' counts only when no time is listed
 function isSoon(m){ return !!m && (m.t ? m.t - Date.now() < SOON_MIN*60e3 && m.t - Date.now() > -30*60e3 : m.status === 'assigned'); }
@@ -438,13 +445,13 @@ function cardHtml(a, b){
     box = whoHtml(a.name, last?.me, true);
     if (!c) mid = `<div class="detail">Loading…</div>`;
     else if (!ms.length) mid = `<div class="detail">No fights scheduled yet.</div>`;
-    else mid = `<div class="when"><span class="badge ${last.result==='W'?'w':last.result==='L'?'l':'g'}">${last.result==='W'?'Won last':last.result==='L'?'Eliminated':'Done'}</span></div>${last.cat ? divisionHtml(last) : ''}`;
+    else mid = `<div class="when">${isOut(a) ? '<span class="badge l">Eliminated</span>' : `<span class="badge ${last.result==='W'?'w':last.result==='L'?'l':'g'}">${last.result==='W'?'Won last':last.result==='L'?'Eliminated':'Done'}</span>`}</div>${last.cat ? divisionHtml(last) : ''}`;
   }
   const done = ms.filter(x => x.status === 'finished');
   const hist = done.length ? `<div class="hist">${done.map(x => `<div class="${x.result.toLowerCase()}"><span class="badge ${x.result==='W'?'w':x.result==='L'?'l':'g'}">${x.result||'–'}</span>
       ${esc(x.round||'Fight '+x.fight)} vs ${esc(x.op?.name||'')}${ourByName(x.op?.name) ? '<span class="cov"></span>' : ''}${x.op?.dq?' ('+esc(x.op.dq)+')':''}${x.me?.dq?' ('+esc(x.me.dq)+')':''}</div>`).join('')}</div>` : '';
-  const cls = b === 'now' ? '' : b === 'done' ? 'sm done' : 'sm';
-  return `<div class="card ${cls} ${isSoon(m)?'soon':''}" style="--c:${esc(f.color)}">${top}${mid}<div class="box">${box}</div>${hist}</div>`;
+  const fi = S.folders.indexOf(f), cls = 'sm' + (fi === 1 ? ' s2' : fi > 1 ? ' s3' : '') + (b === 'done' ? ' done' : '');
+  return `<div class="card ${cls}" style="--c:${esc(f.color)}">${top}${mid}<div class="box">${box}</div>${hist}</div>`;
 }
 
 function render(){
@@ -459,17 +466,21 @@ function render(){
 
   const tags = ONLY_TAG ? [ONLY_TAG] : allTags(), chipScroll = $('chips').scrollLeft;
   if (filter.startsWith('t:') && !tags.includes(filter.slice(2))) filter = 'all';
-  const counts = {}; pool.forEach(a => { counts[a.folderId] = (counts[a.folderId]||0)+1; if (a.tag) counts['t:'+a.tag] = (counts['t:'+a.tag]||0)+1; });
-  $('chips').innerHTML = `<button class="chip ${filter==='all'?'on':''}" data-f="all"><span class="dot" style="background:var(--live)"></span>All ${pool.length}</button>` +
+  const out = pool.filter(isOut), live = pool.filter(a => !isOut(a));
+  if (filter === 'out' && !out.length) filter = 'all';
+  const counts = {}; live.forEach(a => { counts[a.folderId] = (counts[a.folderId]||0)+1; if (a.tag) counts['t:'+a.tag] = (counts['t:'+a.tag]||0)+1; });
+  $('chips').innerHTML = `<button class="chip ${filter==='all'?'on':''}" data-f="all"><span class="dot" style="background:var(--live)"></span>All ${live.length}</button>` +
     S.folders.map(f => `<button class="chip ${filter===f.id?'on':''}" data-f="${f.id}"><span class="dot" style="background:${esc(f.color)}"></span>${esc(f.name)} ${counts[f.id]||0}</button>`).join('') +
     `<button class="chip ${filter==='past'?'on':''}" data-f="past">Past matches ${pool.flatMap(finished).length}</button>` +
-    tags.map(t => `<button class="chip t ${filter==='t:'+t?'on':''}" data-f="t:${esc(t)}">${esc(t)} ${counts['t:'+t]}</button>`).join('');
+    (out.length ? `<button class="chip ${filter==='out'?'on':''}" data-f="out">Out ${out.length}</button>` : '') +
+    tags.map(t => `<button class="chip t ${filter==='t:'+t?'on':''}" data-f="t:${esc(t)}">${esc(t)} ${counts['t:'+t]||0}</button>`).join('');
   $('chips').scrollLeft = chipScroll; // 30s re-render must not jump the chip row
 
   const hay = a => norm([a.name, a.tag, a.pkg, folderOf(a).name, ...(S.cache[a.id]?.matches || []).flatMap(m => [m.me?.club, m.op?.name, m.op?.club, m.cat])].filter(Boolean).join(' '));
-  const list = pool.filter(a => (filter === 'all' || filter === 'past' || a.folderId === filter || filter === 't:' + a.tag) && (!query || query.split(' ').every(w => hay(a).includes(w))));
+  const list = (filter === 'past' ? pool : filter === 'out' ? out : live).filter(a => (filter === 'all' || filter === 'out' || filter === 'past' || a.folderId === filter || filter === 't:' + a.tag) && (!query || query.split(' ').every(w => hay(a).includes(w))));
   if (!S.eventId) { $('cards').innerHTML = `<div class="empty">Tap the header to pick your tournament.</div>`; return; }
   if (!list.length && query) { $('cards').innerHTML = `<div class="empty">No match for “${esc($('find').value)}”.</div>`; return; }
+  if (!list.length && out.length) { $('cards').innerHTML = `<div class="empty">Everyone here is out. Tap <b>Out</b> to see them.</div>`; return; }
   if (!list.length) { $('cards').innerHTML = `<div class="empty">No athletes here yet.<br>Tap <b>＋</b> to add or paste a list.</div>`; return; }
 
   if (filter === 'past') { // every finished fight, newest first
