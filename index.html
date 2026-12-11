@@ -85,6 +85,12 @@ main{padding:4px 14px;display:flex;flex-direction:column;gap:12px}
 .card.done{opacity:.55;filter:grayscale(.6)}
 .card.s2{zoom:.85}
 .card.s3{zoom:.7}
+.crow{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:11px 14px 11px 16px;position:relative;overflow:hidden;font-size:16px;cursor:pointer}
+.crow::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--c)}
+.crow .t{font-weight:800;font-variant-numeric:tabular-nums;flex:none}
+.crow .n{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crow .m{flex:none;font-weight:800}
+main.compact{gap:6px}
 .empty{color:var(--dim);text-align:center;padding:40px 20px}
 .fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:64px;height:64px;border-radius:50%;background:#111;color:#fff;border:0;font-size:36px;font-weight:500;line-height:1;padding:0;box-shadow:0 8px 24px #0004;z-index:5}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:20;display:none;align-items:flex-end}
@@ -109,6 +115,7 @@ body.viewer #addBtn,body.viewer .more,body.viewer .edit{display:none}
   <div class="row">
     <button class="event" id="eventBtn"><b id="eventName">Pick an event</b><small id="status">Tap to choose tournament</small></button>
     <button class="icon" id="bellBtn" title="Alerts">🔔</button>
+    <button class="icon" id="compactBtn" title="Collapsed view" aria-label="Collapsed view">≡</button>
     <button class="icon" id="refreshBtn" title="Refresh">↻</button>
     <button class="icon" id="foldersBtn" title="Folders">⚙︎</button>
   </div>
@@ -135,6 +142,7 @@ const DEFAULT_FOLDERS = [
 ];
 
 let S = load();
+let compact = !!localStorage.getItem('mattrack:compact'), openId = null; // per phone, never synced
 let filter = 'all', query = '';
 let competitors = [];   // [{id,name}] for current event
 let busy = false;
@@ -462,6 +470,7 @@ function render(){
   $('status').textContent = S.eventId
     ? (loaded.length ? `Updated ${new Date(Math.min(...loaded)).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})} · auto 2 min` : 'Not refreshed yet')
     : 'Tap to choose tournament';
+  $('compactBtn').style.opacity = compact ? 1 : .45; $('cards').classList.toggle('compact', compact);
   $('bellBtn').style.opacity = ('Notification' in window && Notification.permission === 'granted') ? 1 : .45;
 
   const tags = ONLY_TAG ? [ONLY_TAG] : allTags(), chipScroll = $('chips').scrollLeft;
@@ -494,6 +503,15 @@ function render(){
     const ta = nextMatch(a)?.t ?? 9e15, tb = nextMatch(b)?.t ?? 9e15;
     return ta - tb || prio(a.folderId) - prio(b.folderId) || a.name.localeCompare(b.name);
   });
+  if (compact) { // one line per upcoming fight, soonest first; tap opens the full card
+    const rows = list.filter(a => nextMatch(a));
+    $('cards').innerHTML = rows.map(a => {
+      if (a.id === openId) return `<div data-r="${a.id}">${cardHtml(a, bucket(a))}</div>`;
+      const m = nextMatch(a), time = m.whenTxt.split(' at ')[1] || (m.status === 'assigned' ? 'On deck' : '');
+      return `<div class="crow" data-r="${a.id}" style="--c:${esc(folderOf(a).color)}"><span class="t">${esc(time)}</span><span class="n">${esc(a.name)}</span><span class="m">Mat ${esc(m.mat)}</span></div>`;
+    }).join('') || `<div class="empty">No upcoming fights here.</div>`;
+    return;
+  }
   const groups = {now:[], hour:[], later:[], done:[]};
   list.forEach(a => groups[bucket(a)].push(a));
   const SECS = [['now','Up now',`next ${BIG_MIN} min`], ['hour','Next hour',''], ['later','Later',''], ['done','Finished','']];
@@ -719,7 +737,12 @@ $('foldersBtn').onclick = openFolders;
 $('bellBtn').onclick = enableAlerts;
 $('find').oninput = () => { query = norm($('find').value); render(); };
 $('chips').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { filter = b.dataset.f; render(); } };
-$('cards').onclick = e => { const b = e.target.closest('[data-a]'); if (b) openAthlete(b.dataset.a); };
+$('cards').onclick = e => {
+  if (e.target.closest('a')) return; // bracket link
+  const b = e.target.closest('[data-a]'); if (b) return openAthlete(b.dataset.a);
+  const r = e.target.closest('[data-r]'); if (r) { openId = openId === r.dataset.r ? null : r.dataset.r; render(); }
+};
+$('compactBtn').onclick = () => { compact = !compact; openId = null; localStorage.setItem('mattrack:compact', compact ? '1' : ''); render(); };
 document.addEventListener('click', unlockAudio, {once:true});
 
 setInterval(() => { if (!document.hidden && Date.now() - S.lastRefresh >= REFRESH_MS - 1000) refreshAll(); }, 15000);
